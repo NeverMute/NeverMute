@@ -1,0 +1,27 @@
+name: Publish signed Android preview
+on:
+  push:
+    branches: ['builds/android-preview-0.1.0-preview.4']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Verify supplied APK
+        run: sha256sum --check SHA256SUMS
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create android-v0.1.0-preview.4 \
+            NeverMute-0.1.0-preview.4.apk SHA256SUMS \
+            --target c22d2bfa7a904393b0fe471ef85226c1bd32732e36d54857ea3564f05af4d5e5 \
+            --prerelease \
+            --title 'NeverMute Android 0.1.0-preview.4' \
+            --notes-file RELEASE_NOTES.md
+
+
