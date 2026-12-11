@@ -34,7 +34,7 @@ The file contains no server list. It describes the rules of the network itself.
 The hash of the exact bytes of this file becomes the network identifier and the first component of every post's name:
 
 ```text
-NetworkID = Hash(network_config)
+NetworkID = SHA256(exact canonical bytes of config/network.json)
 ```
 
 Changing the configuration produces a different network identifier. Published rules therefore cannot be silently replaced: clients will detect a hash mismatch.
@@ -46,10 +46,10 @@ For the BEP 44-based discovery design described below, an author creates an Ed25
 The hash of the public key, encoded in a specified format, becomes the second component of the name:
 
 ```text
-AuthorID = Hash(author_public_key)
+AuthorID = SHA256(raw_ed25519_public_key)
 ```
 
-Together, `NetworkID` and `AuthorID` identify the network and author associated with a post.
+Together, `NetworkID` and `AuthorID` identify a channel in this version. Its immutable `config/channel.json` is repeated in every publication, and its hash is established by the root post.
 
 ### 3. Channel secret and search keys
 
@@ -65,19 +65,22 @@ The general scheme is:
 ```text
 ChannelSecret = PasswordKDF(channel_password, channel_salt)
 
-LookupSalt(i) = PRF(
-    ChannelSecret,
-    Encode("NeverMute/discovery/v1", NetworkID, AuthorID, i)
-)
+LookupInput(i) =
+    UTF8("NeverMute/discovery/v1\0")
+    || NetworkID_bytes
+    || AuthorID_bytes
+    || UInt64BE(i)
+
+LookupSalt(i) = HMAC-SHA256(ChannelSecret, LookupInput(i))
 
 SearchKey(i) = SHA1(
     author_public_key || LookupSalt(i)
 )
 ```
 
-`PasswordKDF` derives a secret from the password. `PRF` is a deterministic cryptographic function keyed by a secret: the same inputs always produce the same output. `Encode` specifies an unambiguous representation of all components, including the post index.
+`PasswordKDF` derives a secret from the password. The input uses one NUL byte after the domain string, two raw 32-byte identifiers, and an eight-byte unsigned big-endian index. This fixes the exact encoding used to derive each lookup salt.
 
-Proposed choices are **Argon2id** for password-based secret derivation and **HMAC-SHA-256** as the PRF for computing per-post lookup salts. This construction requires no additional random number generator after hashing. The password KDF, PRF, and their parameters must be fixed in the protocol specification. See [Argon2 — RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html) and [HMAC — RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html).
+The proposed `nevermute-v1` profile uses **Argon2id** for password-based secret derivation and **HMAC-SHA-256** for per-post lookup salts. This construction requires no additional random number generator after hashing. The default KDF parameters appear in [Network configuration and post format](#network-configuration-and-post-format). See [Argon2 — RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html) and [HMAC — RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html).
 
 `LookupSalt(i)` is 32 bytes and is distinct from the channel salt used by `PasswordKDF`. The Ed25519 public key is 32 bytes; hashing its raw bytes concatenated with the lookup salt produces a 20-byte `SearchKey(i)`, which is also the address of the corresponding BEP 44 record. The lookup salt becomes public when included in that record. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
 
@@ -95,17 +98,18 @@ NetworkID.AuthorID.SearchKey(i)
 
 This name can also be used for the folder containing the post's content.
 
-The first publication is the **root post**, with index `0`. It must contain the author's public key. The author may also include a channel title, description, images, previews, and any other profile information they wish to make public.
+The first publication is the **root post**, with index `0`. Its signed `config/post.json` contains the author's public key and the hash of the immutable channel configuration. Channel identity and optional profile information live in `config/channel.json`; the feed presentation lives in `preview`, and extended material lives in `content`.
 
 The root post also contains its own search key and announces the key for the next post:
 
 ```text
-Root post:
-    index           = 0
-    search_key      = SearchKey(0)
-    next_search_key = SearchKey(1)
-    public_key      = author's public key
-    profile         = public channel information
+Root post, signed payload in config/post.json:
+    index               = "0"
+    kind                = "root"
+    search_key          = SearchKey(0)
+    next_search_key     = SearchKey(1)
+    public_key          = author's public key
+    channel_config_hash = SHA256(config/channel.json)
 ```
 
 The author can announce `SearchKey(1)` before writing the next post: its address is derived from the channel secret, public key, network context, and post index, independently of the post's content.
@@ -136,11 +140,11 @@ If the next post has not yet been published, the client saves its name and perio
 
 ### 6. Verifying authorship
 
-The proposed design requires a digital signature on every post. The signature must cover the network identifier, post index, current and next search keys, content, and attachment hashes.
+Every post has an independently signed `config/post.json` that authenticates its identity, current and next search keys, config files, preview files, and content-index descriptor. A signed root `README.json` authenticates the package through file hashes and the content catalogue. These complementary manifests allow a feed server to verify the bounded feed representation while a full client verifies the complete publication.
 
 The client checks that the post conforms to the network configuration, that the public key's hash matches `AuthorID`, and that the signature is valid. This BEP 44-based design uses **Ed25519** for the author's key pair and signatures. See [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html).
 
-To allow readers to start from any post, the proposed format includes the author's public key in every publication. This lets the client verify a post immediately, without first locating the root post.
+Both signed manifests include the author's public key. This lets a client verify authorship without first locating the root post. Agreement of the immutable channel configuration with the root can be confirmed separately.
 
 ### 7. Connecting logical names to torrents
 
@@ -179,10 +183,13 @@ A `get` request accepts this target address, so a client can begin a lookup know
 NeverMute derives the address as follows:
 
 ```text
-LookupSalt(i) = PRF(
-    ChannelSecret,
-    Encode("NeverMute/discovery/v1", NetworkID, AuthorID, i)
-)
+LookupInput(i) =
+    UTF8("NeverMute/discovery/v1\0")
+    || NetworkID_bytes
+    || AuthorID_bytes
+    || UInt64BE(i)
+
+LookupSalt(i) = HMAC-SHA256(ChannelSecret, LookupInput(i))
 
 SearchKey(i) = SHA1(
     author_public_key || LookupSalt(i)
@@ -211,7 +218,7 @@ value = {
     network_id:   NetworkID,
     author_id:    AuthorID,
     search_key:   SearchKey(i),
-    post_index:   i,
+    post_index:   decimal_string(i),
     lookup_salt:  LookupSalt(i),
     torrent_type: "bittorrent-v2",
     infohash:     full torrent infohash
@@ -227,7 +234,7 @@ The author signs the pointer using BEP 44's prescribed encoding. The record incl
 Publication proceeds in the following order:
 
 1. The author computes `LookupSalt(i)` and `SearchKey(i)`.
-2. The author creates and signs the post, including the announcement of `SearchKey(i + 1)`.
+2. The author prepares the payload and content catalogue, then signs `config/post.json` and the root `README.json`, including the announcement of `SearchKey(i + 1)` in the post description.
 3. The author creates the torrent and begins seeding it.
 4. The author constructs and signs the pointer to the resulting `infohash`.
 5. The client publishes the pointer in the DHT under `SearchKey(i)`, using `LookupSalt(i)` as the record's salt.
@@ -282,7 +289,7 @@ The public key arrives with the response, so it does not need to be recovered fr
 
 The lookup salt is deliberately included inside `value`: a standard BEP 44 response does not return it as a separate field. This lets the client reconstruct the inputs needed to verify the address and signature. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
 
-After downloading the post, the client separately verifies its signature, network identifier, search key, index, and compliance with the network configuration.
+After obtaining the required files, the client verifies the post description, identity, search key, index, and compliance with the network configuration. A feed server retrieves and validates `config` and `preview`; a full client additionally validates the package manifest, content catalogue, and downloaded content.
 
 A discovery node can supply a pointer, while the reader's client determines whether to accept it through these checks.
 
@@ -318,3 +325,348 @@ An empty result means **"the pointer could not be found at this time."** It does
 This design removes the need for an intermediary between a reader and a chosen author. Availability still depends on active nodes, retained copies, and network connectivity.
 
 Before implementation, the chosen library must be checked for support for BEP 44 lookups directly by `target`. The scheme described here is valid at the protocol level, but its operation in a specific client has not yet been verified.
+
+## Network configuration and post format
+
+This section defines the proposed `nevermute-v1` publication format. A publication has three directories — `config`, `preview`, and `content` — and a signed root package manifest named `README.json`.
+
+The network configuration sets **independent limits** for the `config` directory, the root `README.json`, and the `preview` directory. Their proposed defaults are **32 KiB, 32 KiB, and 128 KiB**, respectively. The `content` directory has no protocol-level size or file-count limit.
+
+Material that does not fit within the bounded sections belongs in `content`, with authenticated references from the bounded metadata. Required service fields must still fit within their section's limit.
+
+### 1. Encoding and common values
+
+All service JSON files use UTF-8 without a BOM and the JSON Canonicalization Scheme (JCS). Published files contain the exact canonical bytes, without indentation or a trailing newline. Duplicate property names are rejected, and Unicode strings are preserved without automatic normalization. See [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html).
+
+Illustrative examples below are indented for readability; actual files are canonicalized before publication.
+
+Binary values in JSON use lowercase hexadecimal:
+
+| Value | Encoded length |
+|---|---:|
+| Network and author identifiers, public key, lookup salt, SHA-256 file hash | 64 characters |
+| Current and next search keys | 40 characters |
+| Ed25519 signature | 128 characters |
+
+Cryptographic operations use decoded raw bytes.
+
+Post indices are canonical decimal strings without leading zeroes, except for `"0"`. The proposed range is `0` through `2^64 - 2`, leaving room for the next index. File sizes are also canonical nonnegative decimal strings. This avoids precision loss when exchanging large values through JSON. See [RFC 7493](https://www.rfc-editor.org/rfc/rfc7493.html).
+
+Directory limits are measured as the sum of the exact byte lengths of all files within the directory, including JSON and signatures. The README limit applies to the complete root `README.json`, including its signature.
+
+### 2. Network configuration
+
+The immutable `config/network.json` defines the supported protocol profile, cryptographic suite, service-file schemas, limits, and preview formats. It contains no server list.
+
+A proposed default configuration is:
+
+```json
+{
+  "protocol": "nevermute",
+  "config_version": 1,
+  "profile": "nevermute-v1",
+  "name": "NeverMute",
+  "serialization": "jcs-utf8",
+  "crypto_suite": "ed25519-sha256-hmacsha256-bep44-v1",
+  "torrent_type": "bittorrent-v2",
+  "post_types": ["root", "post"],
+  "channel_kdf": {
+    "algorithm": "argon2id",
+    "version": 19,
+    "memory_kib": 65536,
+    "iterations": 3,
+    "parallelism": 4,
+    "salt_bytes": 16,
+    "output_bytes": 32
+  },
+  "limits": {
+    "config_bytes": 32768,
+    "readme_bytes": 32768,
+    "preview_bytes": 131072
+  },
+  "preview": {
+    "formats": ["image/webp", "image/jpeg", "image/png"],
+    "static_images": true,
+    "title_codepoints": 160,
+    "short_codepoints": 200,
+    "long_codepoints": 800,
+    "description_bytes": 8192,
+    "text_bytes": 40960,
+    "images": {
+      "small": {
+        "max_width": 160,
+        "max_height": 160,
+        "max_bytes": 8192
+      },
+      "medium": {
+        "max_width": 320,
+        "max_height": 320,
+        "max_bytes": 24576
+      },
+      "large": {
+        "max_width": 640,
+        "max_height": 640,
+        "max_bytes": 49152
+      }
+    }
+  }
+}
+```
+
+`config_bytes` and `readme_bytes` are separate parameters. Their default values are equal, but changing one does not implicitly change the other.
+
+The profile identifies a specification already understood by the client. It defines required fields, validation, path rules, and signature formats. Configuration selects supported options and limits; it supplies no executable code, external validation services, or remotely loaded schemas. An unknown profile is reported as unsupported.
+
+The profile fixes SHA-256 for network identifiers, author identifiers, and file hashes; Ed25519 for signatures; HMAC-SHA-256 for lookup salts; and the BEP 44 SHA-1 target formula.
+
+The Argon2id settings shown above use the 64 MiB option described in [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html). Actual desktop and Android performance remains to be measured.
+
+```text
+NetworkID = SHA256(exact canonical bytes of config/network.json)
+```
+
+The configuration contains no copy of its own `NetworkID`. Every publication includes the same file. Changing any configuration value creates a different network identifier and therefore a different group of channels.
+
+### 3. Publication layout
+
+```text
+NetworkID.AuthorID.SearchKey/
+|
++-- README.json
+|
++-- config/
+|   +-- network.json
+|   +-- channel.json
+|   +-- post.json
+|   +-- links.json
+|
++-- preview/
+|   +-- preview.json
+|   +-- small.webp
+|   +-- medium.webp
+|   +-- large.webp
+|   +-- text.md
+|
++-- content/
+    +-- index.json
+    +-- any additional files and subdirectories
+```
+
+Image extensions reflect the selected allowed format. Image variants may be absent for a text-only post; when an image is provided, all three variants are included.
+
+The outer directory name is useful for people. Clients establish identity by checking signed fields and hashes.
+
+### 4. The config directory
+
+The four required files together must fit within `config_bytes`.
+
+**`network.json`** contains the immutable network configuration.
+
+**`channel.json`** contains the immutable channel configuration. Its required identity fields are `protocol` (`"NeverMute/channel/v1"`), `network_id`, `author_id`, `public_key`, and `root_search_key`. An author may add an optional channel `name`, `description`, and references to extended information.
+
+The exact same canonical channel file is repeated in every post:
+
+```text
+ChannelConfigHash = SHA256(exact bytes of config/channel.json)
+```
+
+The root post establishes this hash. Once a reader has the root or a previously verified channel configuration, subsequent posts must retain the same hash. A reader starting from an arbitrary post can verify the author's signature immediately and confirm agreement with the root later. The pair `NetworkID.AuthorID` identifies a channel in this version.
+
+Extended channel information may live in `content`. Any reference included in the immutable channel configuration is also immutable and must resolve to the same bytes; referenced local files are included in each package that declares them.
+
+**`post.json`** is an independently signed description of the current post. Its `signed` object contains:
+
+- `protocol`: `"NeverMute/post/v1"`.
+- `network_id`, `author_id`, and `public_key`.
+- `index` and `kind`.
+- `search_key`, `lookup_salt`, and `next_search_key`.
+- `channel_config_hash`.
+- `config_files`: file descriptors for `network.json`, `channel.json`, and `links.json`.
+- `preview_files`: file descriptors for every file present in `preview`.
+- `content_index`: the descriptor of `content/index.json`.
+
+The outer object contains only `signed` and `signature`. All listed fields are required. The declared channel hash must equal the hash in the corresponding `config_files` entry.
+
+`kind = "root"` is equivalent to `index = "0"`; ordinary posts use `kind = "post"` and a positive index. For the root post, `search_key` must equal `channel.json`'s `root_search_key`. The next search key is required even when the next post has not yet been written.
+
+Optional `created_at` is an author-declared UTC timestamp and does not establish publication order. Optional `extensions` contains passive signed metadata with no authority to alter validation rules. Unknown fields outside designated extension objects are rejected for this profile.
+
+**`links.json`** contains `protocol: "NeverMute/links/v1"`, an obligatory `root` reference, and a `previous` array. References use a decimal-string `index` and `search_key`; the network and author are inherited from the current post.
+
+The root reference has index `"0"` and must match `channel.json`'s `root_search_key`. Each previous reference has a unique index below the current post's index. The root post has an empty `previous` array and a logical reference to itself.
+
+The author chooses how many preceding posts to include. For example, post `100` may reference the root and posts `76` through `99`. These references occupy the same config budget as the other metadata. A longer history can be placed in `content` and referenced through a file descriptor.
+
+Root references use logical NeverMute addresses, avoiding a requirement to embed the root torrent's own `infohash` in itself.
+
+### 5. The preview directory
+
+The preview directory contains the information used to build a news feed. Its complete contents must fit within `preview_bytes`.
+
+An illustrative `preview/preview.json` is:
+
+```json
+{
+  "protocol": "NeverMute/preview/v1",
+  "title": "Post title",
+  "short_preview": "A short summary for compact feeds.",
+  "long_preview": "A longer summary for expanded cards.",
+  "images": {
+    "small": "small.webp",
+    "medium": "medium.webp",
+    "large": "large.webp"
+  },
+  "article": {
+    "path": "text.md",
+    "representation": "full"
+  }
+}
+```
+
+The title and summaries are required strings; summaries may be empty. Their limits count Unicode code points rather than words. The defaults are 160 for the title, 200 for the short preview, and 800 for the long preview.
+
+`images` is either empty or identifies all three variants. Image paths are direct filenames within `preview`. The actual encoded format, dimensions, frame count, and byte size must satisfy the network configuration. Maximum dimensions preserve flexibility in aspect ratio.
+
+`text.md` is required and contains the article in UTF-8 Markdown; it may be empty when there is no article text. Markdown rendering must not execute embedded HTML or scripts.
+
+The proposed budget is:
+
+| Preview material | Maximum |
+|---|---:|
+| Small image | 8 KiB |
+| Medium image | 24 KiB |
+| Large image | 48 KiB |
+| `preview.json` | 8 KiB |
+| `text.md` | 40 KiB |
+| **Entire preview directory** | **128 KiB** |
+
+All per-file and directory limits apply simultaneously.
+
+When the full article does not fit, the original goes in `content`. The bounded `text.md` contains an excerpt or shorter edition. In that case, `article.representation` is `"excerpt"`, and `article.full_text` is a file descriptor pointing to the complete article in `content`. Clients label this distinction explicitly.
+
+Longer descriptions and other material that exceed the preview budget also belong in `content`, referenced by authenticated descriptors. They do not enlarge the bounded feed representation.
+
+### 6. The content directory and file catalogue
+
+The `content` directory may contain arbitrary files and subdirectories. The protocol imposes no maximum on its total size, individual file size, or number of files. Feed servers do not download this directory; user clients fetch selected material.
+
+To keep the root README bounded regardless of the file count, the full content catalogue is stored in `content/index.json`:
+
+```json
+{
+  "protocol": "NeverMute/content-index/v1",
+  "files": [
+    {
+      "path": "content/article.md",
+      "size": "184320",
+      "sha256": "<SHA-256 of the exact file bytes>"
+    }
+  ]
+}
+```
+
+Every other regular file under `content` appears exactly once. The index excludes itself. Its own path, size, and hash are authenticated directly by the signed `content_index` descriptors in `post.json` and the root `README.json`. An empty content directory has an index with an empty `files` array.
+
+The index has no protocol-level size limit. This moves catalogue growth into `content` while retaining a fixed-size authenticated reference in the bounded headers.
+
+A file descriptor has three required fields: package-relative `path`, decimal-string `size`, and lowercase-hex `sha256`. References to the same file must agree on all three.
+
+Paths use `/` separators, remain within their designated directory, and contain no empty, `.`, or `..` segments, absolute paths, backslashes, or NUL characters. Symbolic links are excluded. Clients handle platform-specific filename restrictions safely when storing files locally. File contents and formats remain unrestricted in `content`; downloading a file does not authorize executing it.
+
+### 7. The bounded root README
+
+The root `README.json` is a signed package manifest. Its complete byte length must not exceed `readme_bytes`, independently of the config directory's size.
+
+Its `signed` object contains:
+
+- `protocol`: `"NeverMute/package/v1"`.
+- `network_id`, `author_id`, and `public_key`.
+- `index`, `search_key`, and `channel_config_hash`.
+- `files`: descriptors for every file in `config` and `preview`, including the signed `config/post.json`.
+- `content_index`: the descriptor of `content/index.json`.
+
+The outer object contains only `signed` and `signature`. The root README excludes itself from its file list.
+
+The two `content_index` descriptors — in `post.json` and `README.json` — must be identical. Shared identities and file descriptors must also agree.
+
+The resulting authentication chain is:
+
+```text
+Signed root README.json
+    |
+    +-- hashes of every config and preview file
+    |
+    +-- hash of content/index.json
+                |
+                +-- hashes of all remaining content files
+```
+
+Every file is authenticated directly or through the signed hash of the content index. The full list of content-file hashes stays in `content`, so adding content files does not force the root README beyond its limit.
+
+Additional descriptions or inventories that do not fit in the root README belong in `content`, referenced through the catalogue. Required manifest fields must remain within the README budget.
+
+### 8. Signatures and publication order
+
+Both `post.json` and `README.json` use the envelope `{"signed": {...}, "signature": "..."}`. Their signatures cover every field of `signed` using pure Ed25519:
+
+```text
+Message = DomainBytes || UTF8(JCS(signed))
+signature = Ed25519.Sign(private_key, Message)
+```
+
+The exact domain bytes are:
+
+```text
+config/post.json: UTF8("NeverMute/post/v1\0")
+README.json:      UTF8("NeverMute/package/v1\0")
+```
+
+Here `\0` denotes one NUL byte. The signature field is outside the signed object.
+
+To avoid circular hashes, construction proceeds in this order:
+
+1. Prepare the content payload and compute its file hashes.
+2. Create `content/index.json` and compute its hash.
+3. Prepare `network.json`, the unchanged `channel.json`, `links.json`, and all preview files.
+4. Create and sign `config/post.json`.
+5. Create and sign the bounded root `README.json`.
+6. Create the torrent, obtain its `infohash`, and publish the signed DHT pointer.
+
+Neither signed file contains its own hash. The post description contains no hash of the root README; the content index contains no hash of itself. The torrent's own `infohash` is kept in the external DHT pointer.
+
+### 9. Validation and partial downloads
+
+A client checks the known protocol profile, canonical encoding, required fields, value formats, safe paths, and applicable size limits. It verifies:
+
+```text
+SHA256(network.json bytes) == NetworkID
+SHA256(raw_public_key) == AuthorID
+SHA1(raw_public_key || raw_lookup_salt) == SearchKey
+```
+
+It then verifies the post signature, the declared config and preview hashes, and agreement with the signed DHT pointer. When the previous post is known, it also checks the same network and author, an index increase of one, and the previous post's announced next key.
+
+A feed server can validate `config/post.json` and all config and preview files without downloading `content/index.json`, any other content payload, or the full root package manifest. It therefore confirms the feed representation, not the entire publication.
+
+A full client also verifies the root README, its agreement with `post.json`, and the content index hash. It compares the complete declared file set with the torrent tree: the root README, declared config and preview files, the content index, and every indexed content file must account for the package exactly. Each downloaded file must match its declared size and SHA-256.
+
+Missing root or previous posts do not invalidate an independently verifiable current post. The reader cannot recompute the author's secret PRF; it checks the published lookup salt against the current address. The next key remains a signed announcement until the next post is available.
+
+Clients distinguish a verified feed representation, verified package metadata, partially downloaded content, fully verified publication, unsupported profile, and conflicting signed versions. Local disk or traffic limits can leave a valid publication undownloaded.
+
+### 10. Metadata availability and resource limits
+
+The bounded sections have explicit network limits:
+
+```text
+config/       <= config_bytes
+README.json   <= readme_bytes
+preview/      <= preview_bytes
+content/      has no protocol-level size or file-count limit
+```
+
+Clients enforce their own parser and resource limits before processing untrusted data. An unknown profile or a local resource refusal is reported separately from a demonstrated protocol violation.
+
+The content index belongs to the unbounded content directory. Torrent metadata may also grow with the number of files. Consequently, the config, README, and preview limits do not impose a fixed limit on all torrent metadata traffic. The BitTorrent v2 file tree is part of the torrent metadata. See [BEP 52](https://www.bittorrent.org/beps/bep_0052.html).
+
+Feed servers avoid downloading content payloads and the full content catalogue. Support for selective retrieval and the BEP 44 lookup path still needs to be verified in the chosen client library.
