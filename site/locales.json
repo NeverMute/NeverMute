@@ -1,0 +1,6 @@
+[
+  { "code": "en", "lang": "en", "name": "English", "translationTarget": "EN" },
+  { "code": "ru", "lang": "ru", "name": "Русский", "translationTarget": "RU" },
+  { "code": "es", "lang": "es", "name": "Español", "translationTarget": "ES" },
+  { "code": "zh", "lang": "zh-Hans", "name": "简体中文", "translationTarget": "ZH-HANS" }
+]

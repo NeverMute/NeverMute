@@ -1,0 +1,84 @@
+name: Project website
+
+on:
+  push:
+    branches: [codex/project-website]
+    paths: ['site/**', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/website.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pages-enabled: ${{ steps.pages.outputs.enabled }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Test website
+        run: npm test
+      - name: Build website
+        run: npm run build -- --base /NeverMute --url https://nevermute.github.io/NeverMute
+      - name: Check Pages availability
+        id: pages
+        if: github.event_name == 'push' && github.repository == 'NeverMute/NeverMute' && github.ref == 'refs/heads/codex/project-website'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enabled="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .has_pages)"
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          if [ "$enabled" != "true" ]; then
+            cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
+          ### Website built; one-time Pages setup required
+
+          The built website is available in this run's `github-pages` artifact. Deployment was skipped because GitHub Pages is not enabled.
+
+          A repository owner or maintainer must open [Settings → Pages](https://github.com/NeverMute/NeverMute/settings/pages) and set **Build and deployment → Source → GitHub Actions**. Ensure the `github-pages` environment permits the `codex/project-website` branch, then **Re-run all jobs** for this workflow run.
+          SUMMARY
+          fi
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.repository == 'NeverMute/NeverMute' && github.ref == 'refs/heads/codex/project-website'
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: site/dist
+          retention-days: 1
+
+  deploy:
+    if: github.event_name == 'push' && github.repository == 'NeverMute/NeverMute' && github.ref == 'refs/heads/codex/project-website' && needs.build.outputs.pages-enabled == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        with:
+          enablement: false
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

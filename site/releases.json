@@ -1,0 +1,12 @@
+{
+  "android": {
+    "version": "0.1.0-preview.4",
+    "url": "https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.4/NeverMute-0.1.0-preview.4.apk",
+    "checksums": "https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.4/SHA256SUMS",
+    "sha256": "0bdab226ced704b20540bac4e95258315842888723691af3874b15ea1a2d0cf1",
+    "size": 25158256
+  },
+  "windows": null,
+  "linux": null,
+  "server": { "deb": null, "rpm": null }
+}

@@ -169,8 +169,7 @@ conda-meta/
 # Rope project settings
 .ropeproject
 
-# mkdocs/Zensical documentation
-/site
+# The public website source is tracked in /site; its generated dist/ has a local ignore rule.
 
 # mypy
 .mypy_cache/

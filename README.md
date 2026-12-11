@@ -21,6 +21,10 @@ The project is designed to include four components:
 - **An aggregator server** that can be deployed to search for posts and build feeds.
 - **Documentation** covering the architecture, operating principles, and deployment of the system.
 
+## Project website
+
+The public-facing website is maintained in [site/](site/README.md). English is the source language; Russian, Spanish and Simplified Chinese pages are generated from the same template and checked translation catalogues. The website explains the idea, offers the current Android APK, and identifies future clients and server packages as planned. GitHub Pages deployment is configured in the website workflow; the repository owner must enable Pages once in Settings.
+
 ## Try the Android preview
 
 An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.4** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.

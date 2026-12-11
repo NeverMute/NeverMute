@@ -1,0 +1,3 @@
+dist/
+.translation-backups/
+node_modules/

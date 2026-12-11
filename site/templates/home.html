@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="{{html.lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1646d8">
+  <meta name="description" content="{{meta.description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{meta.title}}">
+  <meta property="og:description" content="{{meta.description}}">
+  <meta property="og:url" content="{{page.canonical}}">
+  <title>{{meta.title}}</title>
+  <link rel="canonical" href="{{page.canonical}}">
+  {{{head.alternates}}}
+  <link rel="icon" type="image/svg+xml" href="{{asset.prefix}}nevermute.svg">
+  <link rel="stylesheet" href="{{asset.prefix}}styles.css">
+  <script src="{{asset.prefix}}main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">{{page.skip}}</a>
+  <header class="site-header wrap">
+    <a class="brand" href="{{urls.home}}" aria-label="{{page.home}}">
+      <img src="{{asset.prefix}}nevermute.svg" width="38" height="38" alt="">
+      <span>NeverMute</span>
+    </a>
+    <nav class="main-navigation" aria-label="{{nav.label}}">
+      <a href="#about">{{nav.about}}</a>
+      <a href="#how">{{nav.how}}</a>
+      <a href="#apps">{{nav.apps}}</a>
+      <a href="#server">{{nav.server}}</a>
+      <a href="#questions">{{nav.faq}}</a>
+    </nav>
+    <details class="language-menu">
+      <summary aria-label="{{language.label}}">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><ellipse cx="12" cy="12" rx="4" ry="9"></ellipse><path d="M3 12h18M5 6.5h14M5 17.5h14"></path></svg>
+        <span>{{language.current}}</span>
+        <svg class="chevron" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg>
+      </summary>
+      <div class="language-options">{{{language.links}}}</div>
+    </details>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">{{hero.title}}</h1>
+        <p class="hero-description">{{hero.description}}</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="{{urls.android}}" download>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"></path></svg>
+            {{hero.download}}
+          </a>
+          <a class="text-link" href="#install">{{hero.install}}</a>
+        </div>
+        <p class="hero-note">{{hero.note}}</p>
+      </div>
+
+      <figure class="voice-map" aria-labelledby="story-caption">
+        <svg class="voice-paths" viewBox="0 0 620 560" fill="none" aria-hidden="true">
+          <path class="voice-path voice-path-one" d="M240 84C350 84 254 198 354 198"></path>
+          <path class="voice-path voice-path-two" d="M260 249C314 249 301 278 354 278"></path>
+          <path class="voice-path voice-path-three" d="M240 414C342 414 281 358 354 358"></path>
+          <circle cx="288" cy="127" r="5"></circle><circle cx="307" cy="264" r="5"></circle><circle cx="294" cy="399" r="5"></circle>
+        </svg>
+        <div class="voice-note voice-note-one">
+          <div class="voice-person">
+            <span class="portrait portrait-blue"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 40v-7c0-8 26-8 26 0v7" fill="currentColor"></path><ellipse cx="20" cy="17" rx="8" ry="10" fill="currentColor"></ellipse><path d="M12 15c-3-13 19-13 16 0-4 0-7-2-9-5-2 3-4 4-7 5Z" fill="#102b45"></path></svg></span>
+            <span>{{story.author1}}</span>
+          </div>
+          <p>{{story.post1}}</p>
+          <div class="paper-lines" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <div class="voice-note voice-note-two">
+          <div class="voice-person">
+            <span class="portrait portrait-teal"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 40v-7c0-9 28-9 28 0v7" fill="currentColor"></path><path d="M10 15c0-17 20-17 20 0v13H10Z" fill="#102b45"></path><ellipse cx="20" cy="17" rx="7" ry="10" fill="currentColor"></ellipse><path d="M12 14c6 1 11-4 11-7 3 2 4 6 5 9V8L13 7Z" fill="#102b45"></path></svg></span>
+            <span>{{story.author2}}</span>
+          </div>
+          <p>{{story.post2}}</p>
+          <div class="paper-lines" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <div class="voice-note voice-note-three">
+          <div class="voice-person">
+            <span class="portrait portrait-ink"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 40v-7c0-9 30-9 30 0v7" fill="currentColor"></path><ellipse cx="20" cy="17" rx="8" ry="10" fill="currentColor"></ellipse><path d="M12 15V9c-4-9 20-10 17 0l-1 7-3-7c-5 2-8 3-13 2Z" fill="#102b45"></path></svg></span>
+            <span>{{story.author3}}</span>
+          </div>
+          <p>{{story.post3}}</p>
+          <div class="paper-lines" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <div class="reader-board">
+          <div class="reader-heading"><strong>{{story.reader}}</strong><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"></path><circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="10" cy="18" r="2"></circle></svg></div>
+          <div class="reader-posts" aria-hidden="true">
+            <div class="reader-slip"><span class="slip-dot"></span><span>{{story.post1}}</span><i></i></div>
+            <div class="reader-slip"><span class="slip-dot"></span><span>{{story.post2}}</span><i></i></div>
+            <div class="reader-slip"><span class="slip-dot"></span><span>{{story.post3}}</span><i></i></div>
+          </div>
+          <p class="reader-choice"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 10 3 3 7-7"></path></svg>{{story.readerNote}}</p>
+        </div>
+        <figcaption id="story-caption">{{story.caption}}</figcaption>
+      </figure>
+    </section>
+
+    <section id="about" class="about-section section-space wrap" aria-labelledby="about-title">
+      <h2 id="about-title">{{about.title}}</h2>
+      <div class="about-copy"><p>{{about.body1}}</p><p>{{about.body2}}</p></div>
+    </section>
+
+    <section id="how" class="how-section section-space" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-heading"><h2 id="how-title">{{how.title}}</h2><p>{{how.intro}}</p></div>
+        <ol class="how-steps">
+          <li><span class="step-number" aria-hidden="true">1</span><h3>{{how.step1.title}}</h3><p>{{how.step1.body}}</p></li>
+          <li><span class="step-number" aria-hidden="true">2</span><h3>{{how.step2.title}}</h3><p>{{how.step2.body}}</p></li>
+          <li><span class="step-number" aria-hidden="true">3</span><h3>{{how.step3.title}}</h3><p>{{how.step3.body}}</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="apps" class="apps-section section-space wrap" aria-labelledby="apps-title">
+      <div class="section-heading"><h2 id="apps-title">{{apps.title}}</h2><p>{{apps.intro}}</p></div>
+      <div class="download-layout">
+        <article class="android-download">
+          <div class="download-heading">
+            <svg class="device-drawing" viewBox="0 0 112 84" width="112" height="84" aria-hidden="true"><rect x="26" y="5" width="80" height="52" rx="4"></rect><path d="M65 58v13m-18 0h36"></path><rect x="5" y="25" width="31" height="54" rx="5"></rect><path d="M15 31h11m-8 42h5M43 18h32M43 27h21M43 38h48"></path></svg>
+            <div><p class="availability"><span></span>{{apps.android.status}}</p><h3>{{apps.android.title}}</h3></div>
+          </div>
+          <p>{{apps.android.body}}</p>
+          <div class="download-actions"><a class="button button-light" href="{{urls.android}}" download><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"></path></svg>{{apps.android.download}}</a><span class="release-version">{{app.version}}</span></div>
+          <p class="requirements">{{apps.android.requirements}}</p>
+        </article>
+        <article class="desktop-plans">
+          <p class="planned-label">{{apps.desktop.status}}</p>
+          <h3>{{apps.desktop.title}}</h3>
+          <p>{{apps.desktop.body}}</p>
+          <ul class="platform-names"><li><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m3 5 8-1v8H3Zm10-1 8-1v9h-8ZM3 14h8v7l-8-1Zm10 0h8v9l-8-1Z"></path></svg>{{apps.desktop.windows}}</li><li><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 8a5 5 0 0 1 10 0v2l3 9H4l3-9Z"></path><path d="M9 8h.01M15 8h.01m-6 4 3 2 3-2M6 19l-3 3h7m8-3 3 3h-7"></path></svg>{{apps.desktop.linux}}</li></ul>
+          <p class="format-note">{{apps.desktop.formats}}</p>
+        </article>
+      </div>
+      <details id="install" class="install-guide">
+        <summary><span>{{install.title}}</span><svg class="expand-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></summary>
+        <div class="install-content"><p>{{install.intro}}</p><ol><li>{{install.step1}}</li><li>{{install.step2}}</li><li>{{install.step3}}</li></ol><p class="install-note">{{install.note}}</p></div>
+      </details>
+    </section>
+
+    <section id="server" class="server-section section-space" aria-labelledby="server-title">
+      <div class="server-layout wrap">
+        <div class="server-heading"><svg class="server-drawing" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true"><rect x="20" y="16" width="80" height="33" rx="5"></rect><rect x="20" y="58" width="80" height="33" rx="5"></rect><path d="M34 32h.01M34 74h.01m15-42h35M49 74h35M60 92v13m-24 0h48"></path></svg><h2 id="server-title">{{server.title}}</h2></div>
+        <div class="server-copy"><p>{{server.body}}</p><p class="planned-label">{{server.status}}</p><p class="format-note">{{server.formats}}</p></div>
+      </div>
+    </section>
+
+    <section id="questions" class="faq-section section-space wrap" aria-labelledby="faq-title">
+      <h2 id="faq-title">{{faq.title}}</h2>
+      <div class="faq-list">
+        <details><summary><span>{{faq.q1}}</span><svg class="expand-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></summary><div><p>{{faq.a1}}</p></div></details>
+        <details><summary><span>{{faq.q2}}</span><svg class="expand-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></summary><div><p>{{faq.a2}}</p></div></details>
+        <details><summary><span>{{faq.q3}}</span><svg class="expand-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></summary><div><p>{{faq.a3}}</p></div></details>
+        <details><summary><span>{{faq.q4}}</span><svg class="expand-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></summary><div><p>{{faq.a4}}</p></div></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <div class="footer-brand"><a class="brand" href="{{urls.home}}" aria-label="{{page.home}}"><img src="{{asset.prefix}}nevermute.svg" width="34" height="34" alt=""><span>NeverMute</span></a><p>{{footer.tagline}}</p></div>
+    <nav class="footer-links" aria-label="{{nav.github}}"><a href="{{urls.github}}">{{footer.source}}</a><a href="{{urls.docs}}">{{footer.docs}}</a><a href="{{urls.license}}">{{footer.license}}</a></nav>
+    <p class="footer-note">{{footer.note}}</p>
+  </footer>
+</body>
+</html>

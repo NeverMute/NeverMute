@@ -1,0 +1,301 @@
+{
+  "locale": "zh",
+  "messages": {
+    "meta.title": {
+      "sourceHash": "21503320d81f05976f42f0c7ec60bc7cc7690faf62a27dbd5fc7540d98f1aa91",
+      "text": "NeverMute — 你的声音，你的选择。"
+    },
+    "meta.description": {
+      "sourceHash": "d78b7d59843e2280e4620310bca4bd55b42a1c5a1b71ddbd07ff2b8fb0f8db57",
+      "text": "认识 NeverMute：一个为表达自由而构建的社交网络。直接关注作者，自主掌控信息流，体验 Android 预览版。"
+    },
+    "page.home": {
+      "sourceHash": "08bc9f95191168615557fb0a59d103f60f120407fd8a8d69fc857c98dff45eec",
+      "text": "NeverMute 首页"
+    },
+    "page.skip": {
+      "sourceHash": "ac576a66d4563e600314a2ce6e731725e9826fd88baf2399e05f60bfb177dbc0",
+      "text": "跳转到正文"
+    },
+    "nav.label": {
+      "sourceHash": "eb355944b92d10582856f8aea34b3e319ba465b8aa4c294973cf53f665399a2c",
+      "text": "主导航"
+    },
+    "nav.about": {
+      "sourceHash": "2599e87b47405e12d63ae8a15b06d179f3a7d8f9248236599df70c6891ba7591",
+      "text": "项目理念"
+    },
+    "nav.how": {
+      "sourceHash": "9c870aa6e5e93270170d5a81277ad3e623afe8d4efd186d3e28f3d2b646d52e6",
+      "text": "运作方式"
+    },
+    "nav.apps": {
+      "sourceHash": "ec196e05b672d15967b4e8ced9c664783f5b80cc689bfc5229764feaebc53a3f",
+      "text": "获取应用"
+    },
+    "nav.server": {
+      "sourceHash": "8424cb6545922ce08d3a7d489413bd2f4bc0522354f149f944d5a77378cb04b9",
+      "text": "运行服务器"
+    },
+    "nav.faq": {
+      "sourceHash": "9a72221a27476f3e907767bc2614ae6aaa0a45c60543a23f89786b571897bb75",
+      "text": "常见问题"
+    },
+    "nav.github": {
+      "sourceHash": "f911e414cf6bdfc595532ab166b5ba0f63d73c021452fcdacbda363dda6ad8fb",
+      "text": "GitHub"
+    },
+    "language.label": {
+      "sourceHash": "bba5b40bdd28c66e413c02fac811aab366d20aa19fe15348a8c907d46957ce77",
+      "text": "选择语言"
+    },
+    "hero.title": {
+      "sourceHash": "1e4ad53970bb96e780790eff8e8a28b4cd6e872ee3b686e81d5b1546b96fbdd8",
+      "text": "你的声音，你的选择。"
+    },
+    "hero.description": {
+      "sourceHash": "cbb78b1baa3d639d97b7b97c4d3e173432cc47a6d59966a1b553a8c40c1454b3",
+      "text": "一个为表达自由而构建的社交网络。分享你在意的事，与自己选择关注的人保持联系，而不由某家公司决定谁的声音能被听见。"
+    },
+    "hero.download": {
+      "sourceHash": "08f13c0eaa454ceb978d4b220709b900507e41ece55ff38a2f265df9b77514c5",
+      "text": "下载 Android 版"
+    },
+    "hero.install": {
+      "sourceHash": "d77b0cba77030d72110c2aec9e672ee8369a63812f62dab749855bc9768d7f73",
+      "text": "如何安装"
+    },
+    "hero.note": {
+      "sourceHash": "fd14a3a224094b68ab9e8d3d848f191818ba82e1e8a7a2d0d5f3ff0b2ccb8c4d",
+      "text": "早期开放源代码预览版，现已支持 Android 和 Samsung DeX。"
+    },
+    "story.caption": {
+      "sourceHash": "8a1f6a800062c64c71874f5c9692cd190c1efb8663e1f953e306bd6df3a02c70",
+      "text": "找到一篇帖子，就能继续关注作者。"
+    },
+    "story.author1": {
+      "sourceHash": "cac192b6a60773f501316d9de6315097d0a5db43889ff40fa656d546a800abd9",
+      "text": "讲故事的人"
+    },
+    "story.author2": {
+      "sourceHash": "afa172fce04eb555684f5912dbcc9dae467bf9b3518d6b4622328b540dd3d9d1",
+      "text": "独立的声音"
+    },
+    "story.author3": {
+      "sourceHash": "4e972522d0da68e4cda82d504d567ef07a3796c272797e2e20bed8eee63e3a01",
+      "text": "好奇的朋友"
+    },
+    "story.reader": {
+      "sourceHash": "8bb0ab891b9f0bed752ed2b4ad2e3a57624bd26d51169629ce09b9a9baaea240",
+      "text": "你的信息流"
+    },
+    "story.readerNote": {
+      "sourceHash": "e4b802b7ff2399515d60ef73ea184eb1dbf50f65b2c03853e8e986abf4501725",
+      "text": "由你选择"
+    },
+    "story.post1": {
+      "sourceHash": "694afb63be7be90cb154a26d037d277c80b1649045023b4bab3dc76f8062a61f",
+      "text": "值得分享的想法"
+    },
+    "story.post2": {
+      "sourceHash": "5529f97e965fa08c7517ecd016e61e01756888d75781dfe9149c634ccc5204d6",
+      "text": "下一篇章"
+    },
+    "story.post3": {
+      "sourceHash": "e84130e76ea07bfac68bfc2038163730625d491189661ec9678ddd26af36d5d4",
+      "text": "新的视角"
+    },
+    "about.title": {
+      "sourceHash": "cbb1e57ae1a3d7b6c1a829a2a837159290a5f9b041559c139075a7f61b5a66a3",
+      "text": "没有中央“静音键”的社交网络。"
+    },
+    "about.body1": {
+      "sourceHash": "6224320f7d37877af2548754bf99f9648f5b8a22e6eaadf926dfe7a2206a23c3",
+      "text": "一篇帖子可能仍然存在，却从你的信息流中消失。当一家公司掌控你看到的内容时，它就能悄悄切断作者与读者之间的联系。"
+    },
+    "about.body2": {
+      "sourceHash": "fe1f5ac994d10e61c08527f0ce3b8ce984bcd5b8f6166dfcf5db9c3c927a83da",
+      "text": "NeverMute 的设计让你自己掌握这份联系。人们直接分享内容，每篇帖子都为读者提供找到作者下一篇帖子的线索。发现服务可以帮助你认识新的声音，但继续关注他们不必依赖这项服务。"
+    },
+    "how.title": {
+      "sourceHash": "1a7c21471e129b3c227aa8b4bbc3652875e7f5af93fca44df6653b7ff174b5e6",
+      "text": "以自己的方式保持联系。"
+    },
+    "how.intro": {
+      "sourceHash": "ae8931b9ffcdf447c28c3a47b044126e54a732cafb3658c3a7cca958aafaf35c",
+      "text": "理念很简单：读谁的内容，应由你自己决定。"
+    },
+    "how.step1.title": {
+      "sourceHash": "1ea1f9b7b1a17c14608e3893d5bece885037f312592d17a5c3d1771eaced14cc",
+      "text": "找到你想关注的声音"
+    },
+    "how.step1.body": {
+      "sourceHash": "8a562973cf4f0304283885705c816054157148f173de496bb771fda358ea986d",
+      "text": "打开别人分享的帖子，添加它所属的频道。按自己的习惯将频道整理到文件夹中。"
+    },
+    "how.step2.title": {
+      "sourceHash": "8389880671d0ae0b194fa7bfbff0ccc348f70f074d2d0630dc741a3e072de997",
+      "text": "保持直接联系"
+    },
+    "how.step2.body": {
+      "sourceHash": "d8246dbe310890d337bc74a99a1f9ced334703b6b1cc7cbcce7362b19c4fb938",
+      "text": "每篇帖子都带有通往下一篇的线索。找到一位作者后，你就能继续关注他们之后的帖子，无须让信息流服务充当中间人。"
+    },
+    "how.step3.title": {
+      "sourceHash": "09821804191d971d8ae3d30a3b625ad8577fe74f74e2146a17781cea05a79ac6",
+      "text": "帮助内容保持可用"
+    },
+    "how.step3.body": {
+      "sourceHash": "ff4af191fac2e249ea8599a5e17d0a28ac8550dc50601f7210c10626f3c713e7",
+      "text": "网络中的用户可以自行存储和分享内容。你可以选择在设备上保留哪些内容，以及使用多少存储空间。"
+    },
+    "apps.title": {
+      "sourceHash": "16d38f5ca81a901fdbbeb1bb1810c7a043513bc60323c86591de0cabae4fd7cb",
+      "text": "从 Android 应用开始。"
+    },
+    "apps.intro": {
+      "sourceHash": "e0bd0863f7373ad8017f82f6e0cb50ed2032f80c42391a18b8241bae9e1f6c8a",
+      "text": "创建频道、准备帖子、关注作者，探索由你掌控的信息流。"
+    },
+    "apps.android.title": {
+      "sourceHash": "97e8787f8c37b7df244307f552e5346b72df251ef1bee45903632c747f12006a",
+      "text": "Android 与 Samsung DeX"
+    },
+    "apps.android.body": {
+      "sourceHash": "5c382c9be86aed85791ae8e7a6e85dd60841251a3c6006853bce36d889ee934b",
+      "text": "在手机上阅读，或在 Samsung DeX 中使用宽敞的桌面布局。首个预览版现已可供体验；应用界面目前为英语。"
+    },
+    "apps.android.status": {
+      "sourceHash": "4b6c3b8a2754d227309551c75e782c79a238b97adbf2815417d82c57477fd2d9",
+      "text": "开发预览版现已可用"
+    },
+    "apps.android.download": {
+      "sourceHash": "9d27d12a0f6e9a5a1c56d727789e817c3c1eea3d1467b5af573c13f5ce88b202",
+      "text": "下载 Android APK"
+    },
+    "apps.android.requirements": {
+      "sourceHash": "d46db2ef1a51a902972578d515450b1234efb903e12d7e9096a862d50298a2c3",
+      "text": "需要搭载 64 位 ARM 处理器的设备，运行 Android 9 或更高版本。已确认可在 Galaxy S26 上使用 DeX；实体设备的手机模式测试仍在进行。"
+    },
+    "apps.desktop.title": {
+      "sourceHash": "9efd6e9f557160885a8ce6d6d0dc0e9dcd020a58f3f2ca4c201194a032ea4044",
+      "text": "更多参与方式即将到来。"
+    },
+    "apps.desktop.body": {
+      "sourceHash": "9fa373d4aff83efef361e5c6d17ae69d005f99dbd157cc14bc0df10ef5382b63",
+      "text": "Windows 和 Linux 桌面客户端已列入计划。可用版本发布后，这里会提供下载链接。"
+    },
+    "apps.desktop.status": {
+      "sourceHash": "c4d02aaa87acb8a021444018c00fba709447f4241b9a7f13fc76f5c09d74265a",
+      "text": "计划中"
+    },
+    "apps.desktop.windows": {
+      "sourceHash": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+      "text": "Windows"
+    },
+    "apps.desktop.linux": {
+      "sourceHash": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+      "text": "Linux"
+    },
+    "apps.desktop.formats": {
+      "sourceHash": "d190ba53f3634927ee54f2f5cb82894b41d867cbcd47e2747ea44ed138615e21",
+      "text": "Linux 客户端计划提供的格式：DEB、RPM、Flatpak 和 AppImage。"
+    },
+    "install.title": {
+      "sourceHash": "5c04e618ddc0cbf5be80319c2dafb4b5ca5f5cb77f894a3d33f41b95c49aa305",
+      "text": "安装 Android 预览版"
+    },
+    "install.intro": {
+      "sourceHash": "9d41439a5b99e90ca4095162f6c48ea68b071b9a1d219c89cd161d9a2b91a65a",
+      "text": "预览版以 APK 文件的形式，直接从本项目的 GitHub 发布页面下载。"
+    },
+    "install.step1": {
+      "sourceHash": "44753c6a0ba35c9aba9d1c37f3070e8d1e425b1f5dfe7f5a56f62e255943449a",
+      "text": "下载上方的 APK，然后在 Android 设备上打开下载的文件。"
+    },
+    "install.step2": {
+      "sourceHash": "44aaca0aae63eef2b6fc99e4bd9988601f50a8d96f29c81d8592a3f88c69d133",
+      "text": "如果 Android 提示，请允许该浏览器或文件管理器安装未知应用，并确认安装。安装后可以再次关闭这项权限。"
+    },
+    "install.step3": {
+      "sourceHash": "0b828c78e344aca46aa2c12c3d241eb9b6ce7f978e2b91a7f64ef58878eb3456",
+      "text": "打开 NeverMute。选择本地示例来熟悉应用，或创建自己的频道并准备一篇帖子。"
+    },
+    "install.note": {
+      "sourceHash": "b9a22f9a6070a077ce69fe3b683df36a934c53cafb321cef71be1489f4fbaeeb",
+      "text": "要更新现有应用？请直接覆盖安装旧版本。保留已安装的应用，才能保留本地频道和密钥；换用其他设备之前，请先使用应用的加密备份功能。"
+    },
+    "server.title": {
+      "sourceHash": "858f57797a044c1d6e977e0533fce3b7b6eb07a071613706d41a3d05c6581dba",
+      "text": "搭建自己的内容发现服务。"
+    },
+    "server.body": {
+      "sourceHash": "2602100ca7213666cbd362fb5cd5faedf9de6d145cdead0e5e40abfe471dda4a",
+      "text": "可选的服务器将帮助人们发现新作者并浏览预览内容。通过点对点客户端阅读和发布内容，不需要自行运行服务器。服务器目前仍在计划中，因此还没有可安装的服务器版本或安装指南。"
+    },
+    "server.status": {
+      "sourceHash": "34026f5c8f12dca60d94d781223b30de5e99f591260aeff26e535f973197f7b5",
+      "text": "服务器软件包尚未提供"
+    },
+    "server.formats": {
+      "sourceHash": "b1f66cd896fd278b9ba9b344fb10afc7806c7e37552679d108285a9a61e3e3a7",
+      "text": "服务器计划提供 DEB 软件包，适用于 Debian/Ubuntu；以及 RPM 软件包，适用于 Fedora 系列系统。Flatpak 和 AppImage 属于未来 Linux 桌面客户端的格式。"
+    },
+    "faq.title": {
+      "sourceHash": "b41cf95bc94e7f5be7bc9fa068c42c3cfe965595d3b65eada79eb95b58a1616b",
+      "text": "你可能想了解的事。"
+    },
+    "faq.q1": {
+      "sourceHash": "ab03a086eb45d2de5208f13131697569ef9504cc7e8a4e0766caa6d89e4d7ec1",
+      "text": "能保证一篇帖子始终可以访问吗？"
+    },
+    "faq.a1": {
+      "sourceHash": "d63608dbc7a033ff2ebc34a940ca2632739cc8da05db101c1d6b3e74fdff1a95",
+      "text": "不能。NeverMute 旨在消除对发布内容和关注作者的集中控制，但仍需要有人保留并分享内容副本。网络连接、当地限制和这些副本是否可用，都可能影响访问。"
+    },
+    "faq.q2": {
+      "sourceHash": "3711cfbe49bca247f35bf4dfcfe4f041c1b15a633033b71aae3c8cf09e777ef8",
+      "text": "需要注册账号吗？"
+    },
+    "faq.a2": {
+      "sourceHash": "8276495a8cfa7102eb22a1ee40d11676178d8b2d9fd6ac23a50122d53da3802c",
+      "text": "你在自己的设备上创建频道，无须向一家中心化公司注册。频道密钥让你能够以该作者的身份发布内容。请妥善保存加密备份：丢失密钥可能意味着失去发布权限。"
+    },
+    "faq.q3": {
+      "sourceHash": "a715aabaa69e57835e305ab1272ff4fc04ac449c735619237033458da6afc3b8",
+      "text": "关注作者就会下载他们的全部内容吗？"
+    },
+    "faq.a3": {
+      "sourceHash": "c0333dcc66a064de0c4527bdef6bc8c0ec3d62bc3f4e2c85a8e18f59886003ce",
+      "text": "不会。你可以为每个频道设置缓存策略，较大内容的下载是可选的。启用自动下载内容之前，请先在应用中设置存储限制。"
+    },
+    "faq.q4": {
+      "sourceHash": "a9fe0502f301c49b1bbf4ae251a20b77ec1a8d4b4c89afea88f06d7cfccfdc4c",
+      "text": "NeverMute 目前开发到什么程度？"
+    },
+    "faq.a4": {
+      "sourceHash": "027e022add32245e27a72249a6bc5be837bfdc24de8e76cfd13b3bdc23ccfaa8",
+      "text": "项目仍处于早期阶段。Android 预览版可以创建和验证签名帖子，并通过真实的点对点网络分享。一篇在 Galaxy S26 的 DeX 模式下发布的帖子，已在 Windows 上被独立下载并验证。Windows 和 Linux 应用以及发现服务器仍在计划中。"
+    },
+    "footer.tagline": {
+      "sourceHash": "32d2ddbf1f71d3f2a2e82a677444e939e0c1b236ffe8e13af095a927c0d08832",
+      "text": "你的信息来源，你的选择。"
+    },
+    "footer.docs": {
+      "sourceHash": "0168094224b8ae94097f34b0cc8d5a6a5362af40edf7b9f790363c67b75ee86a",
+      "text": "技术文档"
+    },
+    "footer.license": {
+      "sourceHash": "93cee42d7e5dfb171801199375eea5f5d6aee7b41f5dcd997ab9c1516d541d46",
+      "text": "开源许可证"
+    },
+    "footer.source": {
+      "sourceHash": "11506c59ef233e41a5eb53323bb917f041858f7844487435a6eba02689fcb5f4",
+      "text": "GitHub 源代码"
+    },
+    "footer.note": {
+      "sourceHash": "01374ed227963136648a36ba691870eb5599afe8f44b28ad09a71f1f61d0f0e1",
+      "text": "开放开发。欢迎一起见证并参与 NeverMute 的成长。"
+    }
+  }
+}
