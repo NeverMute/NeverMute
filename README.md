@@ -16,8 +16,8 @@ A single discovered post thus becomes a starting point for following the author'
 
 The project is designed to include four components:
 
-- **A desktop client** for running on a local computer.
-- **An Android client** for running on a phone.
+- **An Android client** for phone use and Samsung DeX, as the first client implementation target.
+- **Desktop clients for Windows and Linux** following the same functional model.
 - **An aggregator server** that can be deployed to search for posts and build feeds.
 - **Documentation** covering the architecture, operating principles, and deployment of the system.
 
@@ -49,7 +49,7 @@ The hash of the public key, encoded in a specified format, becomes the second co
 AuthorID = SHA256(raw_ed25519_public_key)
 ```
 
-Together, `NetworkID` and `AuthorID` identify a channel in this version. Its immutable `config/channel.json` is repeated in every publication, and its hash is established by the root post.
+Together, `NetworkID` and `AuthorID` identify a channel in this version. Its immutable `config/channel.json` is repeated in every publication, and its hash is established by the root post. Beginning discovery also requires at least one post's `SearchKey`; the two identifiers alone do not provide a lookup starting point.
 
 ### 3. Channel secret and search keys
 
@@ -425,7 +425,7 @@ The Argon2id settings shown above use the 64 MiB option described in [RFC 9106](
 NetworkID = SHA256(exact canonical bytes of config/network.json)
 ```
 
-The configuration contains no copy of its own `NetworkID`. Every publication includes the same file. Changing any configuration value creates a different network identifier and therefore a different group of channels.
+The configuration contains no copy of its own `NetworkID`. Every publication includes the same file. Changing any configuration value creates a different network identifier and therefore a different group of channels. The client's Create Network workflow produces this new configuration without migrating existing channels.
 
 ### 3. Publication layout
 
@@ -472,7 +472,7 @@ ChannelConfigHash = SHA256(exact bytes of config/channel.json)
 
 The root post establishes this hash. Once a reader has the root or a previously verified channel configuration, subsequent posts must retain the same hash. A reader starting from an arbitrary post can verify the author's signature immediately and confirm agreement with the root later. The pair `NetworkID.AuthorID` identifies a channel in this version.
 
-Extended channel information may live in `content`. Any reference included in the immutable channel configuration is also immutable and must resolve to the same bytes; referenced local files are included in each package that declares them.
+Extended channel information may live in `content`. Any reference included in the immutable channel configuration is also immutable and must resolve to the same bytes; referenced local files are included in each package that declares them. Local display names, folders, subscriptions, and cache policies are device settings and do not modify `channel.json`.
 
 **`post.json`** is an independently signed description of the current post. Its `signed` object contains:
 
@@ -670,3 +670,230 @@ Clients enforce their own parser and resource limits before processing untrusted
 The content index belongs to the unbounded content directory. Torrent metadata may also grow with the number of files. Consequently, the config, README, and preview limits do not impose a fixed limit on all torrent metadata traffic. The BitTorrent v2 file tree is part of the torrent metadata. See [BEP 52](https://www.bittorrent.org/beps/bep_0052.html).
 
 Feed servers avoid downloading content payloads and the full content catalogue. Support for selective retrieval and the BEP 44 lookup path still needs to be verified in the chosen client library.
+
+## Android client and Samsung DeX
+
+Client development starts with **Android with Samsung DeX support**. Windows and Linux clients are planned to provide the same functional model for channels, publishing, subscriptions, and caching.
+
+This section describes the proposed client behavior. Implementation and on-device validation are still pending.
+
+### 1. Main interface
+
+In a wide DeX window, the interface has three panes:
+
+```text
++----------------------------+------------------+-------------------+
+|                            |                  | Channels & folders|
+| Selected post preview      | Posts in the     |                   |
+|                            | selected channel | Work              |
+| Title                      |                  |   Channel A       |
+| Image                      | Post 100         |   Channel B       |
+| Summary                    | Post 99          | Personal          |
+| Article text               | Post 98          |   My channel      |
+| Content file list          | ...              |                   |
+|                            |                  |                   |
++----------------------------+------------------+-------------------+
+```
+
+The narrow channel tree is on the right, the post list is in the middle, and the widest preview pane is on the left. Pane widths are adjustable.
+
+Selecting a channel updates its post list. Selecting a post opens its preview. List entries show the title, post index, read state, and local availability.
+
+On a phone, the same areas become sequential screens:
+
+```text
+Channels -> Channel posts -> Post preview
+```
+
+Back navigation preserves the selected items and scroll positions. A medium-width window shows two panes with a collapsible channel tree.
+
+The layout follows the **current window size**, including a small window inside DeX. This follows Android's guidance for resizable desktop windows. See [Android: Support desktop windowing](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-desktop-windowing).
+
+### 2. Main menu
+
+| Command | Purpose |
+|---|---|
+| **Select Channel** | Select a channel already added to this device |
+| **Add Channel** | Follow a channel using a discovered post or link |
+| **Create Network** | Create a new network configuration |
+| **Create Channel** | Create an owned channel |
+| **Create Post** | Create a post in the selected owned channel |
+| **Channel Settings** | Configure its folder, cache policy, and content downloads |
+| **Downloads** | Open the download and seeding queue |
+| **Backup / Restore** | Back up or restore an owned channel |
+
+There is no separate global `Select Network` command. An existing channel determines its network. When creating a channel, the network is selected within that workflow.
+
+`Create Post` is offered when an owned channel is selected. Publishing requires access to the matching private key.
+
+### 3. Channels and folders
+
+The device keeps owned channels and followed channels. The tree distinguishes them with **My channel** and **Following** labels.
+
+Users can:
+
+- Create folders and nested folders.
+- Move channels between folders.
+- Set local folder names and channel display names.
+- Remove a subscription from the device.
+
+This organization is local. Moving a channel or changing its local display name does not alter its published configuration.
+
+Removing a subscription and clearing its cached files are separate actions.
+
+### 4. Creating a network and channel
+
+`Create Network` opens a form for the supported network parameters: name, limits, image formats, and other settings defined by the protocol profile.
+
+The user can start from the default configuration or a copy of an existing one. On saving, the client canonicalizes the JSON and computes the new `NetworkID`.
+
+Existing channels retain their original configuration. The new network becomes available in the channel-creation workflow.
+
+`Create Channel` proceeds through these steps:
+
+1. Select a network.
+2. Enter the channel's public information.
+3. Generate a unique Ed25519 key pair.
+4. Create the channel secret and recovery data.
+5. Construct the immutable `channel.json`.
+6. Prepare the root post with index `"0"`.
+
+Channel information can be edited before the root post is finalized. Publication establishes the immutable channel configuration.
+
+The client offers an encrypted backup containing the signing key and the data needed to recover search keys. The channel password alone does not recover an independently generated Ed25519 private key.
+
+A locally created channel and a published root post have separate visible states.
+
+### 5. Adding a followed channel
+
+`Add Channel` accepts:
+
+- A link to any post in the channel.
+- A link to its root post.
+- An imported publication package.
+- An **Add Channel** action on an already opened post.
+
+The client validates the publication and extracts its identifiers, public key, channel configuration, and root address. It then offers a folder and cache policy.
+
+**`NetworkID` and `AuthorID` alone are insufficient to begin discovery under the current protocol.** At least one `SearchKey` is needed. A discovered post supplies that starting point.
+
+After the channel is added, the client explores history links, the root post, and transitions through `next_search_key`. This provides access to discoverable publications without automatically downloading the entire history.
+
+The list represents **posts known to this client**. If part of the history is unavailable, the interface reports the gap and continues discovery. An empty DHT result does not establish that the history is complete.
+
+### 6. Creating and publishing a post
+
+The owned-channel editor contains:
+
+- A title.
+- Short and long summaries.
+- The article text.
+- An image used to generate three preview variants.
+- Content files and directories.
+- The number of previous-post links to include.
+
+The editor shows the reader-facing preview and the current storage budgets:
+
+```text
+Config:    used / allowed
+README:    used / allowed
+Preview:   used / allowed
+Content:   total size of the attached files
+```
+
+The client prepares image variants, service JSON files, and the content catalogue automatically. Material exceeding the bounded sections goes into `content` with authenticated references. A shortened article is clearly marked and linked to its complete version.
+
+Drafts are saved automatically and remain available after closing the editor or switching between phone and DeX modes.
+
+When publishing, the client:
+
+1. Validates the structure and limits.
+2. Allocates and persists the post index and search keys.
+3. Creates the file catalogue.
+4. Signs the post description and root README.
+5. Builds the torrent package.
+6. Queues seeding and publication of the DHT pointer.
+
+The interface distinguishes these states:
+
+```text
+Draft -> Prepared and signed -> Seeding -> DHT pointer published
+```
+
+A signed package is fixed. A retry uses the same package and index.
+
+**Additional announcements intended to attract new readers remain a future feature.** Publishing the DHT pointer is part of the already specified address-based discovery mechanism.
+
+For the first version, one active publishing device per channel is proposed. This prevents a phone and computer from independently assigning the same index to different posts. Transfer of publishing control and coordinated publishing from multiple devices remain to be defined. Phone mode and DeX mode on the same Android device use the same publishing state.
+
+### 7. Per-channel caching
+
+Each channel has its own cache policy.
+
+| Policy | Behavior |
+|---|---|
+| **No persistent post cache** | Retrieve the selected publication for the current viewing session |
+| **Latest N known posts** | Retain service files and previews for discovered posts with the highest indices |
+| **Retain for D days** | Remove cached data after the configured retention period |
+| **All known posts** | Retain discovered publications within the disk budget |
+
+Service data includes the configurations and information needed to validate and display posts. Immutable configurations can be reused across publications.
+
+A minimal subscription record — identifiers, starting address, settings, and pinned configuration — persists independently of the post-cache policy.
+
+Retention age is measured from the local download timestamp. The author's declared date may be displayed, but does not control disk eviction.
+
+**Automatic caching of `content` is a separate option and is off by default.**
+
+When enabling it, the user configures:
+
+- The maximum automatically cached size of one post.
+- The application's overall cache budget.
+- Allowed connection types, such as Wi-Fi only.
+
+The per-post budget includes service metadata, the content catalogue, partial downloads, and temporary files. Known sizes are checked before downloading, and actual usage is monitored during transfer. These are local storage policies; they do not impose network-level limits on `content`.
+
+If automatic downloading cannot fit within the budget, the preview remains available and the content download pauses with an explanation. The user can select individual files manually, subject to the chosen storage destination and available space.
+
+When the overall cache is full, data outside the selected retention policy is removed first. If sufficient space is still unavailable, automatic downloads stop.
+
+Keys, drafts, owned publications, backups, and files explicitly saved by the user have a separate lifecycle and are not removed by ordinary cache cleanup.
+
+### 8. Viewing and downloading content
+
+Opening a post retrieves its bounded reading representation. The preview pane displays the title, images, summaries, and `text.md`.
+
+For `content`, the interface shows available file information: name, size, and download state. The content catalogue itself may need downloading, and its size counts toward the budget.
+
+The user can:
+
+- Download one file.
+- Download selected files.
+- Download all content in the post.
+- Pause or cancel a transfer.
+- Save a file to a chosen location.
+- Remove a locally cached copy.
+
+The client verifies downloaded file sizes and hashes. **Preview verified**, **Some files downloaded**, and **Publication fully verified** are distinct states. Catalogue entries are trusted only after their catalogue hash has been verified against the signed descriptor.
+
+Attachments and save destinations are selected through Android's system file interface. A user-exported file is separate from the disposable cache. See [Android: Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files).
+
+### 9. Samsung DeX requirements and physical validation
+
+Phone mode and DeX use **the same channels, keys, drafts, settings, and transfer queue**.
+
+The client supports:
+
+- Resizing, minimizing, and maximizing its window.
+- Mouse input, wheel scrolling, and context menus.
+- Keyboard navigation, visible focus, and shortcuts.
+- Text selection, copying, and pasting.
+- Retaining the selected post and draft when a monitor is connected or disconnected.
+
+These requirements follow Samsung's guidance for DeX applications: resizable windows, keyboard and mouse input, and handling runtime configuration changes. See [Samsung: Optimizing your app](https://developer.samsung.com/samsung-dex/modify-optimizing.html).
+
+The transfer queue exists independently of the open screen. Transfers provide progress, pause, cancellation, and recovery after interruption.
+
+Continuous background seeding cannot be guaranteed on Android. The OS restricts background work, including the duration of certain data-transfer services. The client must show the actual seeding state and resume work correctly. See [Android: Foreground service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout).
+
+**A Samsung Galaxy S26 with DeX is available as the initial physical validation device.** Future validation will cover window resizing, mouse and keyboard operation, monitor disconnection during editing and transfer, and recovery after the app is stopped. This identifies the available test device; NeverMute's on-device compatibility has not yet been verified.
