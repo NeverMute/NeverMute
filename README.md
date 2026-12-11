@@ -41,7 +41,7 @@ Changing the configuration produces a different network identifier. Published ru
 
 ### 2. Author identifier
 
-An author creates a cryptographic key pair. The public key is intended for distribution, while the private key remains with the author.
+For the BEP 44-based discovery design described below, an author creates an Ed25519 key pair. The public key is intended for distribution, while the private key remains with the author.
 
 The hash of the public key, encoded in a specified format, becomes the second component of the name:
 
@@ -65,17 +65,23 @@ The general scheme is:
 ```text
 ChannelSecret = PasswordKDF(channel_password, channel_salt)
 
-SearchKey(i) = PRF(
+LookupSalt(i) = PRF(
     ChannelSecret,
-    Encode("NeverMute/search/v1", NetworkID, AuthorID, i)
+    Encode("NeverMute/discovery/v1", NetworkID, AuthorID, i)
+)
+
+SearchKey(i) = SHA1(
+    author_public_key || LookupSalt(i)
 )
 ```
 
 `PasswordKDF` derives a secret from the password. `PRF` is a deterministic cryptographic function keyed by a secret: the same inputs always produce the same output. `Encode` specifies an unambiguous representation of all components, including the post index.
 
-Proposed choices are **Argon2id** for password-based secret derivation and **HMAC-SHA-256** for computing search keys. This construction requires no additional random number generator after hashing. The algorithms and their parameters must be fixed in the protocol specification. See [Argon2 — RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html) and [HMAC — RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html).
+Proposed choices are **Argon2id** for password-based secret derivation and **HMAC-SHA-256** as the PRF for computing per-post lookup salts. This construction requires no additional random number generator after hashing. The password KDF, PRF, and their parameters must be fixed in the protocol specification. See [Argon2 — RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html) and [HMAC — RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html).
 
-The salt may be public. To recover the sequence from the password, the salt must be preserved together with the `PasswordKDF` parameters. `ChannelSecret` is never published.
+`LookupSalt(i)` is 32 bytes and is distinct from the channel salt used by `PasswordKDF`. The Ed25519 public key is 32 bytes; hashing its raw bytes concatenated with the lookup salt produces a 20-byte `SearchKey(i)`, which is also the address of the corresponding BEP 44 record. The lookup salt becomes public when included in that record. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
+
+The channel salt may be public. To recover the sequence from the password, the channel salt must be preserved together with the `PasswordKDF` parameters; the same public key and network context must also be used. `ChannelSecret` is never published.
 
 The author can compute `SearchKey(0)`, `SearchKey(1)`, or `SearchKey(1000000)` directly, without computing all preceding keys in sequence.
 
@@ -102,7 +108,7 @@ Root post:
     profile         = public channel information
 ```
 
-The author can announce `SearchKey(1)` before writing the next post: the search key depends on the channel secret and post index.
+The author can announce `SearchKey(1)` before writing the next post: its address is derived from the channel secret, public key, network context, and post index, independently of the post's content.
 
 ### 5. Continuing the sequence
 
@@ -132,7 +138,7 @@ If the next post has not yet been published, the client saves its name and perio
 
 The proposed design requires a digital signature on every post. The signature must cover the network identifier, post index, current and next search keys, content, and attachment hashes.
 
-The client checks that the post conforms to the network configuration, that the public key's hash matches `AuthorID`, and that the signature is valid. **Ed25519** is a proposed signature algorithm. See [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html).
+The client checks that the post conforms to the network configuration, that the public key's hash matches `AuthorID`, and that the signature is valid. This BEP 44-based design uses **Ed25519** for the author's key pair and signatures. See [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032.html).
 
 To allow readers to start from any post, the proposed format includes the author's public key in every publication. This lets the client verify a post immediately, without first locating the root post.
 
@@ -145,11 +151,170 @@ The architecture therefore needs the following sequence:
 ```text
 NetworkID.AuthorID.SearchKey(i)
                 ↓
-Decentralized resolution of the logical name to a torrent
+    Signed BEP 44 record at SearchKey(i)
                 ↓
              infohash
                 ↓
        Download via BitTorrent
 ```
 
-The search name of a future post is known in advance. Its mapping to a specific torrent is established when the post is published. The design of this discovery mechanism is the next part of the architecture to be defined.
+The search name of a future post is known in advance. Its mapping to a specific torrent is established when the post is published. The proposed mechanism is described in [Decentralized discovery](#decentralized-discovery).
+
+## Decentralized discovery
+
+NeverMute's proposed discovery mechanism uses **signed records in the BitTorrent DHT through BEP 44**. Each record maps a NeverMute post name to its torrent's `infohash`. A related use of signed torrent pointers is described in [BEP 46](https://www.bittorrent.org/beps/bep_0046.html).
+
+To allow discovery using only `NetworkID.AuthorID.SearchKey`, the search key is itself the address of the corresponding DHT record.
+
+### 1. The search key as a record address
+
+In BEP 44, the address of a signed record is derived from an Ed25519 public key and an additional salt:
+
+```text
+DHTTarget = SHA1(author_public_key || salt)
+```
+
+A `get` request accepts this target address, so a client can begin a lookup knowing only `DHTTarget`. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
+
+NeverMute derives the address as follows:
+
+```text
+LookupSalt(i) = PRF(
+    ChannelSecret,
+    Encode("NeverMute/discovery/v1", NetworkID, AuthorID, i)
+)
+
+SearchKey(i) = SHA1(
+    author_public_key || LookupSalt(i)
+)
+```
+
+`LookupSalt(i)` is a 32-byte value computed by the author for a particular post. It is distinct from the channel salt used to derive the channel secret from a password.
+
+Hashing uses the raw bytes of the public key and lookup salt. In a post's name, the resulting search key can be represented in hexadecimal:
+
+```text
+NetworkID.AuthorID.SearchKey(i)
+```
+
+The author can compute the address of any future post in advance. Neither the post's content nor its torrent is needed.
+
+### 2. What the record contains
+
+After preparing a post, the author creates its torrent and obtains the `infohash`. The author then constructs a small pointer.
+
+An illustrative representation of its payload is:
+
+```text
+value = {
+    protocol:     "NeverMute/lookup/v1",
+    network_id:   NetworkID,
+    author_id:    AuthorID,
+    search_key:   SearchKey(i),
+    post_index:   i,
+    lookup_salt:  LookupSalt(i),
+    torrent_type: "bittorrent-v2",
+    infohash:     full torrent infohash
+}
+```
+
+The torrent type is explicit. For example, a full BitTorrent v2 `infohash` is 32 bytes long. See [BEP 52](https://www.bittorrent.org/beps/bep_0052.html).
+
+The author signs the pointer using BEP 44's prescribed encoding. The record includes the public key, signature, sequence number `seq`, and payload `value`. The encoded payload must fit within 1000 bytes, so the post itself, previews, and attachments remain in the torrent. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
+
+### 3. Publishing a pointer
+
+Publication proceeds in the following order:
+
+1. The author computes `LookupSalt(i)` and `SearchKey(i)`.
+2. The author creates and signs the post, including the announcement of `SearchKey(i + 1)`.
+3. The author creates the torrent and begins seeding it.
+4. The author constructs and signs the pointer to the resulting `infohash`.
+5. The client publishes the pointer in the DHT under `SearchKey(i)`, using `LookupSalt(i)` as the record's salt.
+
+The client replicates the record across several suitable DHT nodes. The particular nodes storing it may change as participants join and leave.
+
+### 4. Finding a torrent
+
+The reader has:
+
+```text
+NetworkID.AuthorID.SearchKey(i)
+```
+
+The client uses the third component as the lookup target:
+
+```text
+get(target = SearchKey(i))
+```
+
+DHT nodes return either a matching record or contacts for nodes closer to the target address. This is an address-based lookup that requires no scan of all posts. The underlying routing is described in [BEP 5](https://www.bittorrent.org/beps/bep_0005.html).
+
+The full sequence is:
+
+```text
+NetworkID.AuthorID.SearchKey(i)
+                ↓
+   DHT lookup using SearchKey(i)
+                ↓
+          Signed pointer
+                ↓
+             infohash
+                ↓
+     Discovery of torrent peers
+                ↓
+         Download the post
+```
+
+No aggregator participates in this sequence.
+
+### 5. Validating the result
+
+A response is not trusted merely because it was found. The client checks:
+
+- That `network_id`, `author_id`, and `search_key` match the requested name.
+- That the hash of the returned public key matches `AuthorID`.
+- That the record's address is correct: `SHA1(public_key || value.lookup_salt) == SearchKey(i)`.
+- That the BEP 44 signature is valid.
+- That the torrent type, `infohash` length, and other fields are allowed.
+
+The public key arrives with the response, so it does not need to be recovered from `AuthorID`.
+
+The lookup salt is deliberately included inside `value`: a standard BEP 44 response does not return it as a separate field. This lets the client reconstruct the inputs needed to verify the address and signature. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
+
+After downloading the post, the client separately verifies its signature, network identifier, search key, index, and compliance with the network configuration.
+
+A discovery node can supply a pointer, while the reader's client determines whether to accept it through these checks.
+
+### 6. Keeping pointers available after the author disconnects
+
+Readers and archival nodes retain validated pointers. Any of them can republish the original signed record without the author's private key. They cannot change its contents while preserving a valid signature.
+
+The author and interested readers periodically republish pointers to keep them available in the DHT. This procedure is also described for torrent pointers in [BEP 46](https://www.bittorrent.org/beps/bep_0046.html).
+
+Two separate tasks are involved:
+
+- Keeping the pointer available so that the `infohash` can be found.
+- Keeping torrent peers available with copies of the content.
+
+Both are required for a post to remain accessible.
+
+### 7. Versions and conflicting pointers
+
+The proposed rule for NeverMute's first version is: **one search key corresponds to one immutable post**. Each post has a separate record with `seq = 1`.
+
+This is a NeverMute rule. BEP 44 itself allows an author to update a record by increasing `seq`. See [BEP 44](https://www.bittorrent.org/beps/bep_0044.html).
+
+If a client discovers conflicting pointers with valid author signatures for the same name, it must preserve evidence of the conflict and make it visible to the reader. A signature establishes authorship; establishing a unique authorial version requires a separate rule. A previously validated post must not be silently replaced by a new target.
+
+### 8. Initial connectivity and availability limits
+
+For its first connection, a client needs at least one reachable DHT contact. Contacts may come from the application's changeable settings, a saved routing table, or information supplied by the user.
+
+These contacts remain outside the immutable network configuration. Initial nodes help establish connectivity; posts are validated independently of them.
+
+An empty result means **"the pointer could not be found at this time."** It does not prove that the post does not exist. The client retains the address and retries the lookup.
+
+This design removes the need for an intermediary between a reader and a chosen author. Availability still depends on active nodes, retained copies, and network connectivity.
+
+Before implementation, the chosen library must be checked for support for BEP 44 lookups directly by `target`. The scheme described here is valid at the protocol level, but its operation in a specific client has not yet been verified.
