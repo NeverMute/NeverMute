@@ -9,9 +9,9 @@ import com.google.gson.*;
 import org.nevermute.android.transport.DhtClient;
 import org.nevermute.android.transport.TorrentEngine;
 import org.nevermute.core.Protocol;
+import org.nevermute.core.PostLinks;
 import java.io.*;
 import java.math.BigInteger;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -20,8 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import static org.nevermute.android.ClientRepository.*;
 
 /** Serial, verified publication/discovery/download operations shared by phone and DeX. */
@@ -37,8 +35,6 @@ public final class NetworkController {
     private static final Set<String> SEEDING = ConcurrentHashMap.newKeySet();
     private static final Set<DhtClient> ACTIVE_DHT = ConcurrentHashMap.newKeySet();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final Pattern ADDRESS = Pattern.compile("([0-9a-f]{64})\\.([0-9a-f]{64})\\.([0-9a-f]{40})", Pattern.CASE_INSENSITIVE);
-    private static final Pattern V2_MAGNET = Pattern.compile("(?:^|[?&])xt=urn:btmh:1220([0-9a-f]{64})(?:&|$)", Pattern.CASE_INSENSITIVE);
     private static final List<String> PREVIEW_PATHS = Arrays.asList("config/", "preview/", "README.json");
     private static final int DISCOVERY_LIMIT = 12;
     private final Context context;
@@ -94,14 +90,14 @@ public final class NetworkController {
         String target = Protocol.sha256(trimmed.getBytes(StandardCharsets.UTF_8));
         enqueue("add", target, args, "Add channel", null, error, job -> {
             Link parsed = parseLink(trimmed); JsonObject record = null;
-            if (parsed.target != null) {
+            if (parsed.infohash == null) {
                 job.progress("Resolving the signed DHT pointer");
                 record = lookup(parsed.target, parsed.network, parsed.author, job);
                 if (record == null) throw new IOException("No pointer was found at this time. Retry when the author or a replica is online.");
                 parsed.infohash = text(record.getAsJsonObject("v"), "infohash");
             }
             JsonObject channel = channelOrDefaults(parsed.network, parsed.author);
-            JsonObject incoming = fetchAndImport(parsed.infohash, channel, record, null, PREVIEW_PATHS, false, job);
+            JsonObject incoming = fetchAndImport(parsed.infohash, channel, record, null, parsed.target, PREVIEW_PATHS, false, job);
             job.done("Channel added; the verified preview is available");
             deliver(success, incoming);
         });
@@ -283,7 +279,7 @@ public final class NetworkController {
                 incoming = knownPost(record); JsonObject old = repo.post(text(incoming, "id"));
                 if (old == null) repo.registerPost(incoming); found++; continue;
             }
-            incoming = fetchAndImport(text(value, "infohash"), channel, record, candidate.index, PREVIEW_PATHS, false, job);
+            incoming = fetchAndImport(text(value, "infohash"), channel, record, candidate.index, candidate.key, PREVIEW_PATHS, false, job);
             found++; addCandidate(candidates, text(incoming, "next_search_key"), nextIndex(text(incoming, "index")));
             try { addHistoryCandidates(candidates, Protocol.verifyPackage(repo.packageDir(incoming), false)); } catch (Exception ignored) { }
             if (bool(channel, "cache_content") && autoConnectionAllowed(channel)) {
@@ -330,10 +326,10 @@ public final class NetworkController {
             DhtClient.validate(record, text(post, "search_key"));
         }
         JsonObject channel = requiredChannel(text(post, "channel_id"));
-        return fetchAndImport(hash, channel, record, text(post, "index"), wanted, full, job);
+        return fetchAndImport(hash, channel, record, text(post, "index"), text(post, "search_key"), wanted, full, job);
     }
 
-    private JsonObject fetchAndImport(String infohash, JsonObject channel, JsonObject record, String expectedIndex,
+    private JsonObject fetchAndImport(String infohash, JsonObject channel, JsonObject record, String expectedIndex, String expectedSearchKey,
             List<String> wanted, boolean full, Job job) throws Exception {
         requireHex(infohash, 64, "v2 infohash"); job.check();
         if (channel.has("id")) cache.enforce(text(channel, "id"), selectedPost());
@@ -349,8 +345,7 @@ public final class NetworkController {
             if (!packageRoot.getCanonicalFile().equals(stage.getCanonicalFile()) && !packageRoot.getCanonicalPath().startsWith(stage.getCanonicalPath() + File.separator)) throw new IOException("Torrent returned a package outside its staging directory.");
             if (CacheManager.size(stage) > allowed) throw new IOException("Transfer exceeded its reserved cache budget.");
             JsonObject verified = Protocol.verifyPackage(packageRoot, full);
-            if (!text(channel, "network_id").isEmpty() && !text(channel, "network_id").equals(text(verified, "network_id"))) throw new IOException("Downloaded package belongs to another network.");
-            if (!text(channel, "author_id").isEmpty() && !text(channel, "author_id").equals(text(verified, "author_id"))) throw new IOException("Downloaded package belongs to another author.");
+            PostLinks.requireIdentity(verified, text(channel, "network_id"), text(channel, "author_id"), expectedSearchKey);
             if (expectedIndex != null && !expectedIndex.isEmpty() && !expectedIndex.equals(text(verified, "index"))) throw new IOException("Downloaded package has a different post index.");
             if (record != null) assertPointer(record, verified, infohash);
             String destinationId = text(verified, "network_id") + "." + text(verified, "author_id") + "." + text(verified, "search_key");
@@ -531,15 +526,8 @@ public final class NetworkController {
     }
     private static final class Link { String network="",author="",target,infohash; }
     private static Link parseLink(String encoded)throws Exception {
-        String link=encoded.trim();Link result=new Link();
-        if(link.toLowerCase(Locale.ROOT).startsWith("magnet:?")) {
-            Matcher magnet=V2_MAGNET.matcher(URLDecoder.decode(link,StandardCharsets.UTF_8.name()));
-            if(!magnet.find())throw new IOException("Use a BitTorrent v2 magnet link containing a full btmh SHA-256 hash.");
-            result.infohash=magnet.group(1).toLowerCase(Locale.ROOT);return result;
-        }
-        if(link.toLowerCase(Locale.ROOT).startsWith("nevermute://"))link=link.substring("nevermute://".length());
-        if(link.startsWith("post/"))link=link.substring(5);
-        Matcher address=ADDRESS.matcher(link);if(!address.matches())throw new IOException("Enter a full NetworkID.AuthorID.SearchKey address or a NeverMute post link.");
-        result.network=address.group(1).toLowerCase(Locale.ROOT);result.author=address.group(2).toLowerCase(Locale.ROOT);result.target=address.group(3).toLowerCase(Locale.ROOT);return result;
+        PostLinks.Parsed parsed=PostLinks.parse(encoded);Link result=new Link();
+        result.network=parsed.networkId;result.author=parsed.authorId;result.target=parsed.hasIdentity()?parsed.searchKey:null;result.infohash=parsed.infohash;
+        return result;
     }
 }

@@ -16,6 +16,7 @@ import android.view.*;
 import android.widget.*;
 import com.google.gson.*;
 import org.nevermute.core.Protocol;
+import org.nevermute.core.PostLinks;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,16 +34,19 @@ public final class MainActivity extends Activity {
     private String channelId="",postId="",page="channels";
     private Dialog editor;
     private boolean loadingDraft;
+    private boolean touchActive;
     private long observedRevision;
     private final List<Dialog> progressWindows=new ArrayList<>();
     private TextView transferStatus;
     private String latestStatus="ANDROID PREVIEW  •  Signed packages  •  Phone + DeX";
+    private String consumedLaunchLink="";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable persistDraft=()->{try{repo.save();}catch(Exception ignored){}};
-    private final Runnable observeState=new Runnable(){public void run(){if(repo!=null&&!isDestroyed()&&!isFinishing()){if(repo.revision()!=observedRevision){if(editor!=null&&editor.isShowing()&&!ClientRepository.bool(repo.state.getAsJsonObject("draft"),"active"))editor.dismiss();if(editor==null||!editor.isShowing()){JsonObject ui=repo.state.getAsJsonObject("ui");channelId=ClientRepository.value(ui,"channel",channelId);postId=ClientRepository.value(ui,"post",postId);page=ClientRepository.value(ui,"page",page);render();}}handler.postDelayed(this,1000);}}};
+    private final Runnable observeState=new Runnable(){public void run(){if(repo!=null&&!isDestroyed()&&!isFinishing()){if(!touchActive&&repo.revision()!=observedRevision){if(editor!=null&&editor.isShowing()&&!ClientRepository.bool(repo.state.getAsJsonObject("draft"),"active"))editor.dismiss();if(editor==null||!editor.isShowing()){JsonObject ui=repo.state.getAsJsonObject("ui");channelId=ClientRepository.value(ui,"channel",channelId);postId=ClientRepository.value(ui,"post",postId);page=ClientRepository.value(ui,"page",page);render();}}handler.postDelayed(this,1000);}}};
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        if(saved!=null)consumedLaunchLink=saved.getString("consumedLaunchLink","");
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         try{
             repo=ClientRepository.open(this);network=new NetworkController(this,repo);
@@ -56,11 +60,16 @@ public final class MainActivity extends Activity {
         }catch(Exception e){TextView error=text("Cannot open NeverMute\n\n"+message(e),18,WHITE);error.setPadding(dp(24),dp(60),dp(24),dp(24));error.setBackgroundColor(BG);setContentView(error);}
     }
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(repo!=null){saveSelection();render();}}
-    @Override protected void onSaveInstanceState(Bundle out){saveSelection();super.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){saveSelection();out.putString("consumedLaunchLink",consumedLaunchLink);super.onSaveInstanceState(out);}
     @Override protected void onResume(){super.onResume();handler.removeCallbacks(observeState);handler.post(observeState);}
     @Override protected void onPause(){handler.removeCallbacks(observeState);saveSelection();super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacks(observeState);handler.removeCallbacks(persistDraft);if(editor!=null&&editor.isShowing())dismissSafely(editor);for(Dialog dialog:new ArrayList<>(progressWindows))dismissSafely(dialog);progressWindows.clear();super.onDestroy();}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleLaunchLink(intent);}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);consumedLaunchLink="";handleLaunchLink(intent);}
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();if(action==MotionEvent.ACTION_DOWN)touchActive=true;
+        // A repository refresh must not detach the pressed view before it receives ACTION_UP.
+        try{return super.dispatchTouchEvent(event);}finally{if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)touchActive=false;}
+    }
     @Override public void onBackPressed(){if(editor!=null&&editor.isShowing()){editor.dismiss();return;}if("preview".equals(page)){page="posts";render();}else if("posts".equals(page)){page="channels";render();}else super.onBackPressed();}
     @Override public boolean onKeyDown(int code,KeyEvent e){if(e.isCtrlPressed()&&code==KeyEvent.KEYCODE_N){if(owned())showEditor(true);return true;}if(e.isCtrlPressed()&&code==KeyEvent.KEYCODE_R){refresh();return true;}if(code==KeyEvent.KEYCODE_ESCAPE){onBackPressed();return true;}return super.onKeyDown(code,e);}
 
@@ -197,8 +206,44 @@ public final class MainActivity extends Activity {
     }
     private void selectChannel(String id){channelId=id;List<JsonObject>p=repo.channelPosts(id);postId=p.isEmpty()?"":ClientRepository.text(p.get(0),"id");page="posts";render();}
     private void selectLastChannel(){if(!repo.channels().isEmpty())selectChannel(ClientRepository.text(repo.channels().get(repo.channels().size()-1).getAsJsonObject(),"id"));}
-    private void addChannel(){EditText link=input("NeverMute post link or NetworkID.AuthorID.SearchKey",false,4);new AlertDialog.Builder(this).setTitle("Add Channel").setView(wrapped(link)).setMessage("Open any verified post to discover its author's channel. Adding a subscription does not download all content.").setPositiveButton("Open link",(d,w)->network.addByLink(link.getText().toString().trim(),p->{runOnUiThread(()->{if(isDestroyed()||isFinishing())return;selectChannel(ClientRepository.text(p,"channel_id"));postId=ClientRepository.text(p,"id");page="preview";render();});},this::networkError)).setNeutralButton("Import package",(d,w)->pickPackage()).setNegativeButton("Cancel",null).show();}
-    private void handleLaunchLink(Intent intent){if(intent!=null&&intent.getData()!=null&&"nevermute".equals(intent.getData().getScheme())){String link=intent.getData().toString();handler.post(()->network.addByLink(link,p->runOnUiThread(()->{if(isDestroyed()||isFinishing())return;channelId=ClientRepository.text(p,"channel_id");postId=ClientRepository.text(p,"id");page="preview";render();}),this::networkError));}}
+    private void addChannel(){EditText link=input("NeverMute address, BitTorrent v2 magnet, or N.A.SearchKey",false,4);new AlertDialog.Builder(this).setTitle("Add Channel").setView(wrapped(link)).setMessage("Open any verified post to discover its author's channel. Adding a subscription does not download all content.").setPositiveButton("Open link",(d,w)->openPostLink(link.getText().toString().trim())).setNeutralButton("Import package",(d,w)->pickPackage()).setNegativeButton("Cancel",null).show();}
+    private void handleLaunchLink(Intent intent){
+        if(intent==null||intent.getData()==null)return;
+        Uri data=intent.getData();String scheme=data.getScheme();
+        if(!"nevermute".equalsIgnoreCase(scheme)&&!"magnet".equalsIgnoreCase(scheme))return;
+        // Preserve the launch Intent through lifecycle dispatch; the saved marker consumes it.
+        String link=data.toString();
+        if(link.equals(consumedLaunchLink))return;consumedLaunchLink=link;
+        handler.post(()->{if(!isDestroyed()&&!isFinishing())openPostLink(link);});
+    }
+    private void openPostLink(String link){
+        try{
+            PostLinks.Parsed parsed=PostLinks.parse(link);JsonObject cached=cachedPost(parsed);
+            if(cached!=null){showLinkedPost(cached);latestStatus="Opened verified cached post";if(transferStatus!=null)transferStatus.setText(latestStatus);return;}
+            network.addByLink(link,p->runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())showLinkedPost(p);}),this::networkError);
+        }catch(Exception e){error(e);}
+    }
+    private JsonObject cachedPost(PostLinks.Parsed parsed){
+        List<JsonObject> candidates=new ArrayList<>();synchronized(repo){for(JsonElement e:repo.posts()){
+            JsonObject p=e.getAsJsonObject();
+            boolean identity=parsed.hasIdentity()&&parsed.networkId.equals(ClientRepository.text(p,"network_id"))&&parsed.authorId.equals(ClientRepository.text(p,"author_id"))&&parsed.searchKey.equals(ClientRepository.text(p,"search_key"));
+            boolean torrent=parsed.infohash!=null&&parsed.infohash.equalsIgnoreCase(ClientRepository.text(p,"infohash"));
+            if((parsed.isMagnet()?torrent:identity)&&(!parsed.hasIdentity()||identity))candidates.add(p.deepCopy());
+        }}
+        for(JsonObject p:candidates){try{
+            JsonObject verified=Protocol.verifyPackage(repo.packageDir(p),false);
+            for(String key:new String[]{"network_id","author_id","search_key","index","public_key"})if(!ClientRepository.text(verified,key).equals(ClientRepository.text(p,key)))throw new IOException("Cached post record does not match its signed package.");
+            if(parsed.hasIdentity())PostLinks.requireIdentity(verified,parsed.networkId,parsed.authorId,parsed.searchKey);
+            if(p.has("lookup_record")){
+                JsonObject record=p.getAsJsonObject("lookup_record"),value=record.getAsJsonObject("v");
+                for(String key:new String[]{"network_id","author_id","search_key","lookup_salt"})if(!ClientRepository.text(verified,key).equals(ClientRepository.text(value,key)))throw new IOException("Cached discovery record does not match the signed post.");
+                if(!ClientRepository.text(verified,"index").equals(ClientRepository.text(value,"post_index"))||!ClientRepository.text(verified,"public_key").equals(ClientRepository.text(record,"k"))||!ClientRepository.text(p,"infohash").equals(ClientRepository.text(value,"infohash")))throw new IOException("Cached discovery identity mismatch.");
+            }
+            return p;
+        }catch(Exception ignored){}}
+        return null;
+    }
+    private void showLinkedPost(JsonObject p){channelId=ClientRepository.text(p,"channel_id");postId=ClientRepository.text(p,"id");page="preview";render();}
 
     private void createNetwork(){
         LinearLayout form=vertical();EditText name=input("Network name",false,1);name.setText("NeverMute");form.addView(label("Network name"));form.addView(name);
@@ -288,7 +333,26 @@ public final class MainActivity extends Activity {
     private void exportFile(File file,String type,String name){repo.state.getAsJsonObject("ui").addProperty("export_path",file.getAbsolutePath());persist();Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,EXPORT_FILE);}
     private void pickPackage(){pick(IMPORT_PACKAGE,"*/*",false);}
     private void pick(int code,String type,boolean multi){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,code);}
-    private void shareLink(JsonObject p){String link="nevermute://"+ClientRepository.text(p,"network_id")+"."+ClientRepository.text(p,"author_id")+"."+ClientRepository.text(p,"search_key");android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(ClipData.newPlainText("NeverMute post",link));Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,link);startActivity(Intent.createChooser(share,"Share post link"));}
+    void shareLink(JsonObject p){
+        try{
+            String address=PostLinks.neverMute(p),magnet=PostLinks.magnet(p);
+            LinearLayout form=vertical();form.addView(text("Choose a channel address or a standard BitTorrent v2 link. Sharing a link does not publish a post.",13,MUTED));
+            form.addView(label("NeverMute address"));form.addView(selectableLink(address,"NeverMute link"));
+            LinearLayout own=horizontal();own.addView(button("Copy NeverMute",()->copyLink("NeverMute address",address)),new LinearLayout.LayoutParams(0,dp(44),1));own.addView(button("Share NeverMute",()->shareText(address,"Share NeverMute address")),new LinearLayout.LayoutParams(0,dp(44),1));form.addView(own);
+            form.addView(label("Magnet link"));
+            if(magnet==null){TextView unavailable=text("No torrent infohash is recorded for this post yet. Magnet sharing becomes available after its torrent is created.",13,AMBER);unavailable.setPadding(0,dp(6),0,dp(10));form.addView(unavailable);}
+            else{
+                form.addView(selectableLink(magnet,"Magnet link"));
+                LinearLayout torrent=horizontal();torrent.addView(button("Copy magnet",()->copyLink("BitTorrent v2 magnet",magnet)),new LinearLayout.LayoutParams(0,dp(44),1));torrent.addView(button("Share magnet",()->shareText(magnet,"Share magnet link")),new LinearLayout.LayoutParams(0,dp(44),1));form.addView(torrent);
+                String both=PostLinks.shareText(p);LinearLayout combined=horizontal();combined.addView(button("Copy both",()->copyLink("NeverMute post links",both)),new LinearLayout.LayoutParams(0,dp(44),1));combined.addView(button("Share both",()->shareText(both,"Share post links")),new LinearLayout.LayoutParams(0,dp(44),1));form.addView(combined);
+            }
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Share post links").setView(scrollForm(form)).setPositiveButton("Close",null).create();manageDialog(dialog);dialog.show();
+        }catch(Exception e){error(e);}
+    }
+    private TextView selectableLink(String value,String description){TextView t=text(value,12,WHITE);t.setTypeface(Typeface.MONOSPACE);t.setTextIsSelectable(true);t.setContentDescription(description);t.setPadding(dp(10),dp(10),dp(10),dp(10));t.setBackground(shape(CARD,8));return t;}
+    private void copyLink(String label,String value){android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(ClipData.newPlainText(label,value));toast("Copied "+label);}
+    private void shareText(String value,String chooserTitle){Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,value);startActivity(Intent.createChooser(share,chooserTitle));}
+    private void manageDialog(Dialog dialog){progressWindows.add(dialog);dialog.setOnDismissListener(d->progressWindows.remove(dialog));}
     private void refresh(){if(channelId.isEmpty()){toast("Select a channel first.");return;}network.refreshChannel(channelId,this::networkProgress,this::networkError);}
     private void networkProgress(String value){runOnUiThread(()->{if(isDestroyed()||isFinishing())return;latestStatus=value;if(transferStatus!=null)transferStatus.setText(value);});}
     private void networkError(Exception e){runOnUiThread(()->{if(isDestroyed()||isFinishing())return;error(e);render();});}
@@ -326,7 +390,7 @@ public final class MainActivity extends Activity {
     private <T>void async(String title,Work<T>work,Consumer<T>done){ProgressDialog wait=new ProgressDialog(this);wait.setMessage(title+"…");wait.setCancelable(false);progressWindows.add(wait);wait.show();repo.worker.execute(()->{try{T result=work.run();runOnUiThread(()->{dismissSafely(wait);progressWindows.remove(wait);if(!isFinishing()&&!isDestroyed())done.accept(result);});}catch(Exception e){runOnUiThread(()->{dismissSafely(wait);progressWindows.remove(wait);if(!isFinishing()&&!isDestroyed())error(e);});}});}
     private static void dismissSafely(Dialog dialog){try{dialog.dismiss();}catch(RuntimeException ignored){}}
     private interface Work<T>{T run()throws Exception;}
-    private void error(Exception e){new AlertDialog.Builder(this).setTitle("NeverMute").setMessage(message(e)).setPositiveButton("Close",null).show();}
+    private void error(Exception e){AlertDialog dialog=new AlertDialog.Builder(this).setTitle("NeverMute").setMessage(message(e)).setPositiveButton("Close",null).create();manageDialog(dialog);dialog.show();}
     private static String message(Throwable e){String m=e.getMessage();return m==null?e.getClass().getSimpleName():m;}
     private void toast(String value){Toast.makeText(this,value,Toast.LENGTH_LONG).show();}
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}

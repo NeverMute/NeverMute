@@ -2,19 +2,37 @@
 
 The first native Android implementation of NeverMute, with an adaptive interface for a phone and Samsung DeX. The wide layout places the preview on the left, the post list in the middle, and the channel tree on the right.
 
-Version: **0.1.0-preview.1**. Minimum Android version: **9 (API 28)**. The ARM64 APK is the intended package for the owner's Galaxy S26; the universal development APK additionally contains x86-64 emulator support. Physical S26/DeX verification remains pending.
+Version: **0.1.0-preview.2**. Declared minimum Android version: **9 (API 28)**. The ARM64 APK is intended for the owner's Galaxy S26; the universal development APK additionally contains x86-64 emulator support.
+
+The owner has confirmed use on a Samsung Galaxy S26 in DeX and created a real publication. A Windows receiver independently discovered and downloaded its complete signed package: **11 files, 52,752 bytes**, all verified. Physical phone-mode UI checks and the complete DeX resize/input/monitor-disconnection matrix remain pending.
 
 ![Wide-window interface in an Android emulator](docs/screenshots/wide-emulator.png)
 
 ## Try it
 
-[Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.1/NeverMute-0.1.0-preview.1.apk), install it, and open the local walkthrough. It demonstrates a real, signed local package without claiming network publication.
+[Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.2/NeverMute-0.1.0-preview.2.apk), install it, and open the local walkthrough. It demonstrates a real, signed local package without claiming network publication.
 
 Create an owned channel, prepare its posts, inspect the generated previews, and use **Export** to save a signed publication archive. **Backup / Restore** exports an encrypted channel backup. **Channel Settings** controls folders, retention, automatic content downloads, and storage budgets.
 
 Network actions are explicit: **Publish / retry this package**, **Refresh**, **Add Channel**, **Load file list**, and individual or complete content downloads. **Downloads** displays transfer states and pause/resume controls. A post prepared locally is not labelled as published.
 
-See [TESTING.md](TESTING.md) for the passed local and network checks, remaining device validation, and local resource limits. Native peer transfer is verified between two emulator sessions; physical DeX compatibility remains to be tested on the phone.
+## Share and open post links
+
+Open a post and choose **Share link** to open **Share post links**. The dialog provides:
+
+- **Copy NeverMute** and **Share NeverMute** for the post's NeverMute address.
+- **Copy magnet** and **Share magnet** for its BitTorrent v2 magnet.
+- **Copy both** and **Share both** when both link types are available.
+
+Paste either URL into **Add Channel** on another device. The Android share sheet can also send a supported post link to NeverMute.
+
+A NeverMute address resolves the signed pointer through the NeverMute discovery mechanism. A magnet identifies the torrent directly through its full v2 infohash and can be used with a BitTorrent v2-capable client. A generic torrent client downloads the package; displaying NeverMute feeds and verifying author signatures requires a compatible verifier.
+
+The magnet becomes available after the post's torrent has been created and its infohash recorded. When no infohash exists, the dialog explains this and offers only the NeverMute address. **Opening the dialog, copying a link, and sharing a link do not automatically publish or announce a post.** The author or another replica must still seed the package.
+
+NeverMute-generated magnets may carry an optional `x.nm` identity hint. The client checks that hint against the downloaded signed publication; it is not an alternative to signature or file-hash verification.
+
+See [TESTING.md](TESTING.md) for verification results, remaining device checks, and local resource limits.
 
 ## Build from source
 
@@ -43,6 +61,7 @@ The resulting APK is under `app/build/outputs/apk/debug/`. Development builds us
 - `core/`: portable Java protocol implementation and integrity tests.
 - `app/`: Android interface, private storage, cache policies, transfer service, and torrent/DHT integration.
 - `app/src/androidTest/`: emulator UI and transport instrumentation.
+- `tools/`: optional desktop lookup and receive helpers.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): dependencies and licensing.
 
 The [project README](../README.md) specifies the proposed network, discovery, package, and client behavior. This preview does not establish that every design requirement has completed device or network validation.

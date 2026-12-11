@@ -1,8 +1,12 @@
 package org.nevermute.android;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -73,14 +77,23 @@ public class ClientSmokeTest {
             assertEquals(TITLE,field("Title").getText());
             assertTrue(field("Article · Markdown").getText().contains("survive activity recreation"));
             scrollToAndClick("Prepare signed post");
-            assertNotNull(device.wait(Until.findObject(By.text(TITLE)),TIMEOUT));
+            assertNotNull(device.wait(Until.findObject(By.text(TITLE).clazz("android.widget.TextView")),TIMEOUT));
+            assertNotNull(waitForText("← Posts"));
+            assertTrue("The editor must close after preparing the publication",device.wait(Until.gone(matchingText("Prepare signed post")),TIMEOUT));
+            assertTrue("Signing must finish before preview navigation",device.wait(Until.gone(By.textStartsWith("Preparing and signing publication")),TIMEOUT));
             JsonObject post=repository.channelPosts(channelId).get(0);createdPostId=ClientRepository.text(post,"id");
             assertEquals("1",ClientRepository.text(post,"index"));assertEquals("Ready locally",ClientRepository.text(post,"status"));
             Protocol.verifyPackage(repository.packageDir(post),true);
             assertFalse(device.hasObject(By.text("DHT pointer published")));
             StringBuilder longArticle=new StringBuilder("# Complete long article\n\n");for(int i=0;i<2000;i++)longArticle.append("This paragraph belongs to the complete article, beyond the bounded preview.\n");
-            JsonObject longPost=repository.preparePost(channelId,"Long article smoke","An article with an explicit excerpt.","The complete article is stored in content.",longArticle.toString(),2,Collections.emptyList(),Collections.emptyMap());
-            click("← Posts");click("Long article smoke");
+            // A background publication arriving during a gesture must not cancel navigation.
+            Rect back=waitForText("← Posts").getVisibleBounds();long downTime=SystemClock.uptimeMillis();
+            injectTouch(MotionEvent.ACTION_DOWN,downTime,back.centerX(),back.centerY());JsonObject longPost;
+            try{
+                longPost=repository.preparePost(channelId,"Long article smoke","An article with an explicit excerpt.","The complete article is stored in content.",longArticle.toString(),2,Collections.emptyList(),Collections.emptyMap());
+                SystemClock.sleep(1200); // Cross the repository observer interval while the pointer is held.
+            }finally{injectTouch(MotionEvent.ACTION_UP,downTime,back.centerX(),back.centerY());}
+            device.waitForIdle();click("Long article smoke");
             assertNotNull(device.wait(Until.findObject(By.textStartsWith("EXCERPT")),TIMEOUT));
             assertNotNull(device.findObject(matchingText("Save full article…")));
             JsonObject preview=Protocol.verifyPackage(repository.packageDir(longPost),true).getAsJsonObject("preview");
@@ -127,6 +140,7 @@ public class ClientSmokeTest {
     }
 
     private static void menu(String item){click("☰");click(item);}
+    private static void injectTouch(int action,long downTime,int x,int y){MotionEvent event=MotionEvent.obtain(downTime,SystemClock.uptimeMillis(),action,x,y,0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);try{assertTrue("Touch event must reach the app",InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(event,true));}finally{event.recycle();}}
     private static void click(String text){waitForText(text).click();device.waitForIdle();}
     private static BySelector matchingText(String text){return By.text(Pattern.compile(Pattern.quote(text),Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE));}
     private static UiObject2 waitForText(String text){UiObject2 object=device.wait(Until.findObject(matchingText(text)),TIMEOUT);assertNotNull("Missing UI element: "+text,object);return object;}

@@ -23,20 +23,23 @@ The project is designed to include four components:
 
 ## Try the Android preview
 
-An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.1** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
+An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.2** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
 
 To try it:
 
-1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.1/NeverMute-0.1.0-preview.1.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
+1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.2/NeverMute-0.1.0-preview.2.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
 2. Choose **Open local walkthrough** to inspect a signed example without waiting for network discovery. It is explicitly labelled as local and has not been announced to the P2P network.
 3. Choose **Create Channel**, enter a name and channel password, and inspect the generated root post marked **Ready locally**.
 4. Choose **Create Post**, add text and optional files or an image, then select **Prepare signed post**. Inspect its preview, export the signed package, or save an encrypted channel backup through **Backup / Restore**.
 5. Use **Publish / retry this package** for online publication. **Downloads** shows the actual queue state and offers pause and resume. Seeding, DHT publication, and successful retrieval by another peer are separate results.
-6. In DeX, resize the window to switch between one-, two-, and three-pane layouts. The wide layout places the preview on the left, posts in the middle, and channels on the right.
+6. Open **Share link** to copy or share the NeverMute address or a BitTorrent v2 magnet. Paste either link into **Add Channel** on another device, or send a supported link to NeverMute through the Android share sheet.
+7. In DeX, resize the window to switch between one-, two-, and three-pane layouts. The wide layout places the preview on the left, posts in the middle, and channels on the right.
 
-Verification passes include 20 JVM tests and eight Android emulator tests, covering local workflows, draft restoration, encrypted backups, actual v2 torrent transfer between two native sessions, preview-only retrieval, and complete-package verification. An Android-generated signed pointer was published to the public DHT and independently retrieved and verified on a separate desktop process. See the [verification record](android/TESTING.md). Physical Galaxy S26 and Samsung DeX validation is still pending.
+A magnet becomes available after the torrent has been created and its full v2 infohash recorded. It requires a BitTorrent v2-capable client and a peer seeding the package. Copying or sharing a link does not publish or announce the post. NeverMute checks an optional `x.nm` identity hint against the downloaded signed publication.
 
-This is a development preview. Windows/Linux clients and the aggregator server remain planned components. See [Android source and build instructions](android/README.md), [testing and known limits](android/TESTING.md), and [third-party notices](android/THIRD_PARTY_NOTICES.md).
+The established verification baseline includes 22 JVM tests and eight Android emulator tests, covering local workflows, draft restoration, encrypted backups, actual v2 torrent transfer between two native sessions, preview-only retrieval, complete-package verification, and Windows path security. An Android-generated signed pointer was published to the public DHT and independently retrieved and verified by a desktop process. The owner has also used the app on a physical Galaxy S26 in DeX and created a real publication whose complete package was independently downloaded and verified on Windows: **11 files, 52,752 bytes**. Phone-mode UI checks and the complete DeX resize/input/monitor-disconnection matrix remain pending. See the [verification record](android/TESTING.md) for results and preview.2 link-sharing checks.
+
+This is a development preview. Full Windows/Linux clients and the aggregator server remain planned components; the Windows receiver used for verification is a command-line helper. See [Android source and build instructions](android/README.md), [testing and known limits](android/TESTING.md), and [third-party notices](android/THIRD_PARTY_NOTICES.md).
 
 ## Reverse Blockchain
 
@@ -692,7 +695,7 @@ Feed servers avoid downloading content payloads and the full content catalogue. 
 
 Client development starts with **Android with Samsung DeX support**. Windows and Linux clients are planned to provide the same functional model for channels, publishing, subscriptions, and caching.
 
-This section describes the client design baseline. An initial implementation is available in [android/](android/); its current verification status is summarized in [Try the Android preview](#try-the-android-preview). Physical Galaxy S26 and DeX validation is still pending.
+This section describes the client design baseline. An initial implementation is available in [android/](android/); its current verification status, including observed Galaxy S26/DeX use and remaining device checks, is summarized in [Try the Android preview](#try-the-android-preview).
 
 ### 1. Main interface
 
@@ -913,4 +916,4 @@ The transfer queue exists independently of the open screen. Transfers provide pr
 
 Continuous background seeding cannot be guaranteed on Android. The OS restricts background work, including the duration of certain data-transfer services. The client must show the actual seeding state and resume work correctly. See [Android: Foreground service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout).
 
-**A Samsung Galaxy S26 with DeX is available as the initial physical validation device.** Future validation will cover window resizing, mouse and keyboard operation, monitor disconnection during editing and transfer, and recovery after the app is stopped. This identifies the available test device; NeverMute's on-device compatibility has not yet been verified.
+**A Samsung Galaxy S26 with DeX is the initial physical validation device.** The owner has used the app in DeX and created a publication that was independently received and verified on Windows. Physical phone-mode UI validation and the full matrix of window resizing, mouse and keyboard operation, monitor disconnection during editing and transfer, and recovery after the app is stopped remain pending.

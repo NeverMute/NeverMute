@@ -1,21 +1,41 @@
 # Android preview verification
 
-The first installable preview targets Android phones and adaptive Samsung DeX windows. Samsung Galaxy S26 is the owner's physical validation device. Emulator verification does not establish physical DeX compatibility.
+The installable preview targets Android phones and adaptive Samsung DeX windows. Samsung Galaxy S26 is the owner's physical validation device. This record separates automated checks, observed physical DeX use, and the device workflows still awaiting validation.
 
-## Current preview status
+## Established verification baseline
 
-Verified on 2026-12-11 with JDK 21 and an Android 15 / API 35 x86-64 emulator:
+The baseline verified on 2026-12-11 with JDK 21 and an Android 15 / API 35 x86-64 emulator includes:
 
-- 16 protocol JVM tests and four application JVM tests passed.
-- Eight Android instrumentation tests passed: the local walkthrough; channel/post creation, draft recovery, and long-article excerpts; folder/cache settings and channel selection; encrypted backup and signed ZIP round trips; two validation/retry regressions; actual public DHT publication; and native v2 torrent transfer.
-- The native transport test used two independent sessions, obtained metadata from a magnet, downloaded only `config/`, `preview/`, and `README.json` without the content catalogue, then downloaded and verified the complete signed package.
+- 22 JVM tests: 16 protocol tests and six application tests, including two Windows native-path normalization and traversal regressions.
+- Eight Android instrumentation tests: the local walkthrough; channel/post creation, draft recovery, and long-article excerpts; folder/cache settings and channel selection; encrypted backup and signed ZIP round trips; two validation/retry regressions; actual public DHT publication; and native v2 torrent transfer.
+- The native transport test used two independent sessions, downloaded only `config/`, `preview/`, and `README.json` without the content catalogue, then downloaded and verified the complete signed package.
 - A signed pointer published by Android was independently retrieved by raw target and verified in a desktop process. Public receipts are in [verification/](docs/verification/). This generated test channel is not a permanently seeded demo.
 - Android lint completed with zero errors and 20 warnings. No error baseline was used.
-- The final ARM64 APK passed APK signature verification and 16 KiB ZIP alignment checks. The bundled ARM64 native library's load segments are also aligned to 16 KiB.
+- The ARM64 APK passed signature verification and 16 KiB ZIP alignment checks. Its bundled ARM64 native library's load segments are also aligned to 16 KiB.
 
-The complete run used `:core:test :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest` with the explicit emulator serial and `liveNetwork=true`. The public-network probe is skipped by default and refuses to modify a physical phone.
+The baseline full run used `:core:test :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest` with the explicit emulator serial and `liveNetwork=true`; the Windows path regression checks were also run on the JVM. The public-network probe is skipped by default and refuses to modify a physical phone.
 
-Physical Galaxy S26/DeX behavior, phone-to-phone transfer across separate networks, and sustained background seeding remain to be tested. Emulator transfer and DHT receipts do not establish those results. See the [Android quickstart](README.md) for installation and build entry points.
+The preview.2 link-sharing checks are tracked separately below; these baseline counts do not include the release's additional checks.
+
+## Observed Galaxy S26 and Windows transfer
+
+The owner has run the preview on a physical Samsung Galaxy S26 in DeX and created a real publication. An independent Windows receiver found the signed pointer through the public DHT, downloaded the complete package, and verified **11 files totalling 52,752 bytes**.
+
+The receiver checked the requested network, author, and search key against the signed pointer and package, as well as the public key, post index, lookup salt, package signatures, catalogue, and file hashes.
+
+This establishes the exercised S26/DeX publication-to-Windows receive path. It does not establish complete channel-history availability, phone-to-phone transfer across separate networks, or sustained background seeding.
+
+Still pending are physical phone-mode UI use and the complete DeX resize, keyboard, mouse, monitor-disconnection, and recovery matrix.
+
+## Preview.2 link-sharing checks
+
+The update provides separate NeverMute and magnet copy/share actions. Magnets use the full BitTorrent v2 infohash. The optional `x.nm` identity hint must match the downloaded signed post. Sharing must not trigger publication.
+
+The preview.2 JVM run passed **33 tests**: 16 protocol tests, 11 link encoding/parsing and identity tests, and six application tests. It covers Unicode titles and query delimiters, malformed or conflicting magnet parameters, identity-hint mismatches, and the absence of an infohash.
+
+The Android regression run passed **12 tests**, with the explicit public-network publication probe skipped by default. This includes five new checks for selectable/copyable links, both registered URI schemes, one-time incoming-link handling, cached navigation without a network job, and an existing owned key's continued ability to sign. Existing package, cache, backup, long-article, and native peer-transfer tests also pass. The navigation regression injects a repository update while a real pointer gesture is held; the pressed view remains valid until release.
+
+A separate upgrade check installed preview.2 over preview.1 in the emulator. Both encrypted identity files retained the same checksums, and the restored existing identity successfully signed a challenge without consuming a post index. Android lint reports zero errors and 20 warnings. No physical S26 update or new phone-mode test is claimed by this emulator result.
 
 ## Build
 
@@ -31,7 +51,7 @@ On Linux or CI, configure `JAVA_HOME` and the SDK location, then run:
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The development APK is signed with the local Android debug key. Preserve the signing key to install future development updates without uninstalling. Keys and local tool paths are excluded from Git.
+The development APK is signed with the local Android debug key. Preserve the signing key to install future development updates without uninstalling. Keys and local tool paths are excluded from Git. See the [Android quickstart](README.md) for installation and sharing.
 
 ## Device workflow
 
@@ -41,12 +61,14 @@ The development APK is signed with the local Android debug key. Preserve the sig
 4. Export and import a package. Altered signed files must be rejected.
 5. Export an encrypted channel backup and restore it using its password.
 6. Publish or retry a prepared package. Seeding and acknowledged DHT publication are separate states; network failures must remain visible.
-7. Add a NeverMute link, refresh discovered history, load the file catalogue, and download selected content within its cache budget.
-8. Change cache policies without deleting owned keys or publications.
-9. In DeX, resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify draft and selection restoration.
+7. Use Share link to copy or share a NeverMute address or, once an infohash exists, a magnet. Opening the sharing dialog must not publish the package.
+8. Add either link type, refresh discovered history, load the file catalogue, and download selected content within its cache budget.
+9. Change cache policies without deleting owned keys or publications.
+10. In DeX, resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify draft and selection restoration.
+11. Repeat the navigation and editing workflows in phone mode on the physical device.
 
 ## Verification boundaries
 
-Core JVM tests exercise cryptography, canonical encoding, package integrity, size limits, and malicious inputs. Android instrumentation exercises actual Android storage, application screens, and JNI torrent handling on an emulator. Public DHT reachability, external peer availability, and physical Samsung DeX behavior require their own observations.
+Core JVM tests exercise cryptography, canonical encoding, package integrity, size limits, and malicious inputs. Android instrumentation exercises actual Android storage, application screens, and JNI torrent handling on an emulator. The owner's S26/DeX use and the independently verified Windows download provide additional physical-device and network evidence for the specific workflows described above.
 
 The local client caps individual metadata JSON parsing at 16 MiB and torrent metadata at 2 MiB. These are reported local resource limits, not network-level restrictions on `content`. The first implementation publishes indices supported by Java `long`; larger protocol indices are currently unsupported locally.
