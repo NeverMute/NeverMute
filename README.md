@@ -21,6 +21,23 @@ The project is designed to include four components:
 - **An aggregator server** that can be deployed to search for posts and build feeds.
 - **Documentation** covering the architecture, operating principles, and deployment of the system.
 
+## Try the Android preview
+
+An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.1** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
+
+To try it:
+
+1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.1/NeverMute-0.1.0-preview.1.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
+2. Choose **Open local walkthrough** to inspect a signed example without waiting for network discovery. It is explicitly labelled as local and has not been announced to the P2P network.
+3. Choose **Create Channel**, enter a name and channel password, and inspect the generated root post marked **Ready locally**.
+4. Choose **Create Post**, add text and optional files or an image, then select **Prepare signed post**. Inspect its preview, export the signed package, or save an encrypted channel backup through **Backup / Restore**.
+5. Use **Publish / retry this package** for online publication. **Downloads** shows the actual queue state and offers pause and resume. Seeding, DHT publication, and successful retrieval by another peer are separate results.
+6. In DeX, resize the window to switch between one-, two-, and three-pane layouts. The wide layout places the preview on the left, posts in the middle, and channels on the right.
+
+Verification passes include 20 JVM tests and eight Android emulator tests, covering local workflows, draft restoration, encrypted backups, actual v2 torrent transfer between two native sessions, preview-only retrieval, and complete-package verification. An Android-generated signed pointer was published to the public DHT and independently retrieved and verified on a separate desktop process. See the [verification record](android/TESTING.md). Physical Galaxy S26 and Samsung DeX validation is still pending.
+
+This is a development preview. Windows/Linux clients and the aggregator server remain planned components. See [Android source and build instructions](android/README.md), [testing and known limits](android/TESTING.md), and [third-party notices](android/THIRD_PARTY_NOTICES.md).
+
 ## Reverse Blockchain
 
 This section describes the proposed Reverse Blockchain design. Its central property is that **an author can compute the search key for any of their posts in advance, before knowing its content. A reader obtains the search key for the next post from the preceding one.**
@@ -675,7 +692,7 @@ Feed servers avoid downloading content payloads and the full content catalogue. 
 
 Client development starts with **Android with Samsung DeX support**. Windows and Linux clients are planned to provide the same functional model for channels, publishing, subscriptions, and caching.
 
-This section describes the proposed client behavior. Implementation and on-device validation are still pending.
+This section describes the client design baseline. An initial implementation is available in [android/](android/); its current verification status is summarized in [Try the Android preview](#try-the-android-preview). Physical Galaxy S26 and DeX validation is still pending.
 
 ### 1. Main interface
 
