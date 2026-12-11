@@ -17,6 +17,8 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -25,7 +27,7 @@ import static org.nevermute.android.ClientRepository.*;
 /** Serial, verified publication/discovery/download operations shared by phone and DeX. */
 public final class NetworkController {
     private static final Object ENGINE_LOCK = new Object();
-    private static TorrentEngine sharedEngine;
+    private static volatile TorrentEngine sharedEngine;
     private static final AtomicBoolean PAUSED = new AtomicBoolean(false);
     private static final AtomicBoolean PAUSING = new AtomicBoolean(false);
     private static final AtomicBoolean RESUME_WAITING = new AtomicBoolean(false);
@@ -35,6 +37,9 @@ public final class NetworkController {
     private static final Set<String> SEEDING = ConcurrentHashMap.newKeySet();
     private static final Set<DhtClient> ACTIVE_DHT = ConcurrentHashMap.newKeySet();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ExecutorService SWARM_SAMPLER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "NeverMute-swarm-status"); thread.setDaemon(true); return thread;
+    });
     private static final List<String> PREVIEW_PATHS = Arrays.asList("config/", "preview/", "README.json");
     private static final int DISCOVERY_LIMIT = 12;
     private final Context context;
@@ -157,6 +162,39 @@ public final class NetworkController {
     }
 
     public void pauseAll() { pauseAllGlobal(context, "Paused by the user"); }
+
+    /** Samples only an existing torrent handle, independently of the transfer queue. Never starts networking. */
+    public void swarmStatus(String postId, Consumer<JsonObject> callback) {
+        if (callback == null) return;
+        long requestedEpoch = EPOCH.get();
+        SWARM_SAMPLER.execute(() -> {
+            String hash = postInfohash(postId); TorrentEngine observedEngine = sharedEngine;
+            JsonObject raw; long observedSession = observedEngine == null ? 0 : observedEngine.sessionEpoch();
+            if (PAUSED.get() || PAUSING.get()) raw = SwarmStatusSnapshot.unavailable(postId, hash, "paused", System.currentTimeMillis());
+            else if (hash == null) raw = SwarmStatusSnapshot.unavailable(postId, "", "post_missing", System.currentTimeMillis());
+            else if (!hash.matches("[0-9a-f]{64}")) raw = SwarmStatusSnapshot.unavailable(postId, hash, "infohash_unavailable", System.currentTimeMillis());
+            else if (observedEngine == null) raw = SwarmStatusSnapshot.unavailable(postId, hash, "session_inactive", System.currentTimeMillis());
+            else {
+                try {
+                    raw = observedEngine.swarmStatus(hash);
+                    observedSession = SwarmStatusSnapshot.number(raw, "session_epoch");
+                } catch (RuntimeException | LinkageError ex) {
+                    raw = SwarmStatusSnapshot.unavailable(postId, hash, "native_status_error", System.currentTimeMillis());
+                }
+            }
+            SwarmStatusSnapshot snapshot = new SwarmStatusSnapshot(postId, hash == null ? "" : hash,
+                    requestedEpoch, observedEngine, observedSession, raw);
+            MAIN.post(() -> {
+                TorrentEngine current = sharedEngine;
+                callback.accept(snapshot.forDelivery(postInfohash(postId), EPOCH.get(), current,
+                        current == null ? 0 : current.sessionEpoch(), PAUSED.get() || PAUSING.get(), System.currentTimeMillis()));
+            });
+        });
+    }
+
+    private String postInfohash(String postId) {
+        synchronized (repo) { JsonObject post = repo.post(postId); return post == null ? null : text(post, "infohash").toLowerCase(Locale.ROOT); }
+    }
 
     static void serviceStopped(Context context) {
         if (!PAUSED.get() && (!ACTIVE.isEmpty() || !SEEDING.isEmpty()))

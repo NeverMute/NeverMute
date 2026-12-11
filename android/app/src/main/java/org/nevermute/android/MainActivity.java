@@ -38,10 +38,16 @@ public final class MainActivity extends Activity {
     private long observedRevision;
     private final List<Dialog> progressWindows=new ArrayList<>();
     private TextView transferStatus;
+    private TextView swarmStatusView;
+    private String swarmStatusPostId="";
+    private JsonObject lastSwarmSample;
+    private boolean resumed;
+    private long swarmGeneration;
     private String latestStatus="ANDROID PREVIEW  •  Signed packages  •  Phone + DeX";
     private String consumedLaunchLink="";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable persistDraft=()->{try{repo.save();}catch(Exception ignored){}};
+    private final Runnable pollSwarmStatus=this::sampleSwarmStatus;
     private final Runnable observeState=new Runnable(){public void run(){if(repo!=null&&!isDestroyed()&&!isFinishing()){if(!touchActive&&repo.revision()!=observedRevision){if(editor!=null&&editor.isShowing()&&!ClientRepository.bool(repo.state.getAsJsonObject("draft"),"active"))editor.dismiss();if(editor==null||!editor.isShowing()){JsonObject ui=repo.state.getAsJsonObject("ui");channelId=ClientRepository.value(ui,"channel",channelId);postId=ClientRepository.value(ui,"post",postId);page=ClientRepository.value(ui,"page",page);render();}}handler.postDelayed(this,1000);}}};
 
     @Override public void onCreate(Bundle saved){
@@ -61,9 +67,9 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(repo!=null){saveSelection();render();}}
     @Override protected void onSaveInstanceState(Bundle out){saveSelection();out.putString("consumedLaunchLink",consumedLaunchLink);super.onSaveInstanceState(out);}
-    @Override protected void onResume(){super.onResume();handler.removeCallbacks(observeState);handler.post(observeState);}
-    @Override protected void onPause(){handler.removeCallbacks(observeState);saveSelection();super.onPause();}
-    @Override protected void onDestroy(){handler.removeCallbacks(observeState);handler.removeCallbacks(persistDraft);if(editor!=null&&editor.isShowing())dismissSafely(editor);for(Dialog dialog:new ArrayList<>(progressWindows))dismissSafely(dialog);progressWindows.clear();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();resumed=true;handler.removeCallbacks(observeState);handler.post(observeState);scheduleSwarmStatus();}
+    @Override protected void onPause(){resumed=false;invalidateSwarmStatus(false);handler.removeCallbacks(observeState);saveSelection();super.onPause();}
+    @Override protected void onDestroy(){invalidateSwarmStatus(true);handler.removeCallbacks(observeState);handler.removeCallbacks(persistDraft);if(editor!=null&&editor.isShowing())dismissSafely(editor);for(Dialog dialog:new ArrayList<>(progressWindows))dismissSafely(dialog);progressWindows.clear();super.onDestroy();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);consumedLaunchLink="";handleLaunchLink(intent);}
     @Override public boolean dispatchTouchEvent(MotionEvent event){
         int action=event.getActionMasked();if(action==MotionEvent.ACTION_DOWN)touchActive=true;
@@ -75,6 +81,7 @@ public final class MainActivity extends Activity {
 
     private void render(){
         if(repo==null)return;
+        invalidateSwarmStatus(true);
         screen=vertical();screen.setBackgroundColor(BG);screen.setPadding(dp(12),0,dp(12),dp(8));
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);screen.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.captionBar());v.setPadding(dp(12)+bars.left,bars.top,dp(12)+bars.right,dp(8)+bars.bottom);return insets;});}
         LinearLayout header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(2),dp(10),dp(2),dp(10));
@@ -90,7 +97,31 @@ public final class MainActivity extends Activity {
         else if(width>=680&& !"channels".equals(page)){body.addView(previewPane(),new LinearLayout.LayoutParams(0,-1,0.64f));body.addView(divider());body.addView(postsPane(),new LinearLayout.LayoutParams(0,-1,0.36f));}
         else body.addView("preview".equals(page)?previewPane():"posts".equals(page)?postsPane():channelsPane(),new LinearLayout.LayoutParams(-1,-1));
         transferStatus=text(latestStatus,10,MUTED);transferStatus.setPadding(dp(4),dp(7),0,0);screen.addView(transferStatus);
-        setContentView(screen);screen.requestApplyInsets();saveSelection();observedRevision=repo.revision();resizeEditor();
+        setContentView(screen);screen.requestApplyInsets();saveSelection();observedRevision=repo.revision();resizeEditor();scheduleSwarmStatus();
+    }
+
+    private void invalidateSwarmStatus(boolean detach){
+        handler.removeCallbacks(pollSwarmStatus);swarmGeneration++;lastSwarmSample=null;
+        if(swarmStatusView!=null){swarmStatusView.setText(SwarmStatusFormatter.format(null,System.currentTimeMillis()).text());swarmStatusView.setTextColor(MUTED);}
+        if(detach){swarmStatusView=null;swarmStatusPostId="";}
+    }
+    private void scheduleSwarmStatus(){
+        handler.removeCallbacks(pollSwarmStatus);
+        if(resumed&&network!=null&&swarmStatusView!=null&&!swarmStatusPostId.isEmpty())handler.post(pollSwarmStatus);
+    }
+    private void sampleSwarmStatus(){
+        if(!resumed||isDestroyed()||isFinishing()||network==null||swarmStatusView==null||!postId.equals(swarmStatusPostId))return;
+        final String selectedId=swarmStatusPostId;final TextView target=swarmStatusView;final long generation=++swarmGeneration;
+        updateSwarmText(target,lastSwarmSample);handler.postDelayed(pollSwarmStatus,5000);
+        network.swarmStatus(selectedId,snapshot->{
+            if(!resumed||isDestroyed()||isFinishing()||generation!=swarmGeneration||target!=swarmStatusView||!selectedId.equals(postId)||!selectedId.equals(swarmStatusPostId))return;
+            lastSwarmSample=selectedId.equals(ClientRepository.text(snapshot,"post_id"))?snapshot.deepCopy():null;
+            updateSwarmText(target,lastSwarmSample);
+        });
+    }
+    private void updateSwarmText(TextView target,JsonObject snapshot){
+        SwarmStatusFormatter.Presentation status=SwarmStatusFormatter.format(snapshot,System.currentTimeMillis());String value=status.text();
+        if(!value.contentEquals(target.getText()))target.setText(value);target.setTextColor(status.available?ACCENT:MUTED);
     }
 
     private View channelsPane(){
@@ -143,6 +174,7 @@ public final class MainActivity extends Activity {
         LinearLayout column=pane();JsonObject p=repo.post(postId);
         column.addView(sectionTitle("Preview",p==null?"Read without an aggregator":ClientRepository.value(p,"status","")));
         if(p==null){column.addView(empty("A direct connection to the author","Select a post to read its preview and article. Files are downloaded only when you choose."));return column;}
+        swarmStatusPostId=ClientRepository.text(p,"id");swarmStatusView=text(SwarmStatusFormatter.format(null,System.currentTimeMillis()).text(),12,MUTED);swarmStatusView.setContentDescription("Seeder status");swarmStatusView.setLines(3);swarmStatusView.setPadding(dp(6),0,dp(6),dp(8));column.addView(swarmStatusView);
         LinearLayout toolbar=horizontal();toolbar.addView(button("← Posts",()->{page="posts";render();}));toolbar.addView(button("Export",()->exportPost(p)));toolbar.addView(button("Share link",()->shareLink(p)));column.addView(toolbar);
         ScrollView scroll=persistentScroll("preview");LinearLayout article=vertical();article.setPadding(dp(10),dp(12),dp(10),dp(20));scroll.addView(article);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(ClientRepository.bool(p,"sample")){TextView sample=text("LOCAL EXAMPLE · not announced to the network",12,AMBER);sample.setPadding(0,0,0,dp(12));article.addView(sample);}
@@ -327,7 +359,7 @@ public final class MainActivity extends Activity {
     }
 
     private void createFolder(){EditText name=input("Folder name · use / for nesting",false,1);new AlertDialog.Builder(this).setTitle("New folder").setView(wrapped(name)).setPositiveButton("Create",(d,w)->{String v=name.getText().toString().trim();if(v.isEmpty())return;repo.folders().add(v);persist();render();}).setNegativeButton("Cancel",null).show();}
-    private void downloads(){LinearLayout list=vertical();LinearLayout controls=horizontal();controls.addView(button("Pause all",()->{network.pauseAll();toast("Transfers paused.");}));controls.addView(button("Resume all",()->{network.resumeAll();toast("Paused transfers queued for resume.");}));list.addView(controls);if(repo.jobs().isEmpty())list.addView(empty("No transfers yet","Prepared publications are local until you choose Publish."));for(JsonElement e:repo.jobs()){JsonObject job=e.getAsJsonObject();TextView t=text(ClientRepository.text(job,"title")+"\n"+ClientRepository.text(job,"status")+"\n"+ClientRepository.text(job,"detail"),14,WHITE);t.setPadding(dp(10),dp(12),dp(10),dp(12));list.addView(t);}new AlertDialog.Builder(this).setTitle("Downloads & seeding").setView(scrollForm(list)).setPositiveButton("Close",null).show();}
+    private void downloads(){LinearLayout list=vertical();LinearLayout controls=horizontal();controls.addView(button("Pause all",()->{invalidateSwarmStatus(false);network.pauseAll();scheduleSwarmStatus();toast("Transfers paused.");}));controls.addView(button("Resume all",()->{invalidateSwarmStatus(false);network.resumeAll();scheduleSwarmStatus();toast("Paused transfers queued for resume.");}));list.addView(controls);if(repo.jobs().isEmpty())list.addView(empty("No transfers yet","Prepared publications are local until you choose Publish."));for(JsonElement e:repo.jobs()){JsonObject job=e.getAsJsonObject();TextView t=text(ClientRepository.text(job,"title")+"\n"+ClientRepository.text(job,"status")+"\n"+ClientRepository.text(job,"detail"),14,WHITE);t.setPadding(dp(10),dp(12),dp(10),dp(12));list.addView(t);}new AlertDialog.Builder(this).setTitle("Downloads & seeding").setView(scrollForm(list)).setPositiveButton("Close",null).show();}
     private void backups(){String[] items=owned()?new String[]{"Export encrypted channel backup","Restore encrypted backup"}:new String[]{"Restore encrypted backup"};new AlertDialog.Builder(this).setTitle("Backup / Restore").setItems(items,(d,i)->{if(items[i].startsWith("Restore"))pick(IMPORT_BACKUP,"application/json",false);else{EditText pass=input("Backup password · at least 8 characters",true,1);new AlertDialog.Builder(this).setTitle("Encrypt channel backup").setView(wrapped(pass)).setPositiveButton("Export",(dd,w)->async("Encrypting backup",()->{String encoded=repo.exportBackup(channelId,pass.getText().toString());File file=new File(getCacheDir(),"NeverMute-channel-backup.json");ClientRepository.writeAtomic(file,encoded);return file;},f->exportFile(f,"application/json",f.getName()))).setNegativeButton("Cancel",null).show();}}).show();}
     private void exportPost(JsonObject p){async("Preparing publication archive",()->repo.zipPost(p),file->exportFile(file,"application/zip",file.getName()));}
     private void exportFile(File file,String type,String name){repo.state.getAsJsonObject("ui").addProperty("export_path",file.getAbsolutePath());persist();Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,EXPORT_FILE);}

@@ -23,11 +23,11 @@ The project is designed to include four components:
 
 ## Try the Android preview
 
-An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.2** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
+An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.3** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
 
 To try it:
 
-1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.2/NeverMute-0.1.0-preview.2.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
+1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.3/NeverMute-0.1.0-preview.3.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
 2. Choose **Open local walkthrough** to inspect a signed example without waiting for network discovery. It is explicitly labelled as local and has not been announced to the P2P network.
 3. Choose **Create Channel**, enter a name and channel password, and inspect the generated root post marked **Ready locally**.
 4. Choose **Create Post**, add text and optional files or an image, then select **Prepare signed post**. Inspect its preview, export the signed package, or save an encrypted channel backup through **Backup / Restore**.
@@ -37,7 +37,9 @@ To try it:
 
 A magnet becomes available after the torrent has been created and its full v2 infohash recorded. It requires a BitTorrent v2-capable client and a peer seeding the package. Copying or sharing a link does not publish or announce the post. NeverMute checks an optional `x.nm` identity hint against the downloaded signed publication.
 
-The established verification baseline includes 22 JVM tests and eight Android emulator tests, covering local workflows, draft restoration, encrypted backups, actual v2 torrent transfer between two native sessions, preview-only retrieval, complete-package verification, and Windows path security. An Android-generated signed pointer was published to the public DHT and independently retrieved and verified by a desktop process. The owner has also used the app on a physical Galaxy S26 in DeX and created a real publication whose complete package was independently downloaded and verified on Windows: **11 files, 52,752 bytes**. Phone-mode UI checks and the complete DeX resize/input/monitor-disconnection matrix remain pending. See the [verification record](android/TESTING.md) for results and preview.2 link-sharing checks.
+Post status shows **Known seeders: N+**, an observed lower bound: connected remote seeds plus this device when it is actively seeding the complete torrent. It is not a global tracker or DHT estimate. Inactive, paused, or stale measurements show **— (not measured)**. The visible post's label updates in place every five seconds from an existing session; viewing it does not start networking.
+
+The established verification baseline includes 22 JVM tests and eight Android emulator tests, covering local workflows, draft restoration, encrypted backups, actual v2 torrent transfer between two native sessions, preview-only retrieval, complete-package verification, and Windows path security. An Android-generated signed pointer was published to the public DHT and independently retrieved and verified by a desktop process. The owner has also used the app on a physical Galaxy S26 in DeX and created a real publication whose complete package was independently downloaded and verified on Windows: **11 files, 52,752 bytes**. Phone-mode UI checks and the complete DeX resize/input/monitor-disconnection matrix remain pending. See the [verification record](android/TESTING.md) for results and the preview.2 link-sharing and preview.3 status-counter checks.
 
 This is a development preview. Full Windows/Linux clients and the aggregator server remain planned components; the Windows receiver used for verification is a command-line helper. See [Android source and build instructions](android/README.md), [testing and known limits](android/TESTING.md), and [third-party notices](android/THIRD_PARTY_NOTICES.md).
 

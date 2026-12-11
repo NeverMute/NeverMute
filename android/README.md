@@ -2,7 +2,7 @@
 
 The first native Android implementation of NeverMute, with an adaptive interface for a phone and Samsung DeX. The wide layout places the preview on the left, the post list in the middle, and the channel tree on the right.
 
-Version: **0.1.0-preview.2**. Declared minimum Android version: **9 (API 28)**. The ARM64 APK is intended for the owner's Galaxy S26; the universal development APK additionally contains x86-64 emulator support.
+Version: **0.1.0-preview.3**. Declared minimum Android version: **9 (API 28)**. The ARM64 APK is intended for the owner's Galaxy S26; the universal development APK additionally contains x86-64 emulator support.
 
 The owner has confirmed use on a Samsung Galaxy S26 in DeX and created a real publication. A Windows receiver independently discovered and downloaded its complete signed package: **11 files, 52,752 bytes**, all verified. Physical phone-mode UI checks and the complete DeX resize/input/monitor-disconnection matrix remain pending.
 
@@ -10,11 +10,17 @@ The owner has confirmed use on a Samsung Galaxy S26 in DeX and created a real pu
 
 ## Try it
 
-[Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.2/NeverMute-0.1.0-preview.2.apk), install it, and open the local walkthrough. It demonstrates a real, signed local package without claiming network publication.
+[Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.3/NeverMute-0.1.0-preview.3.apk), install it, and open the local walkthrough. It demonstrates a real, signed local package without claiming network publication.
 
 Create an owned channel, prepare its posts, inspect the generated previews, and use **Export** to save a signed publication archive. **Backup / Restore** exports an encrypted channel backup. **Channel Settings** controls folders, retention, automatic content downloads, and storage budgets.
 
 Network actions are explicit: **Publish / retry this package**, **Refresh**, **Add Channel**, **Load file list**, and individual or complete content downloads. **Downloads** displays transfer states and pause/resume controls. A post prepared locally is not labelled as published.
+
+## Known seeders
+
+Post status shows **Known seeders: N+**: connected remote seeds plus this device when it is actively seeding the complete torrent. This is an observed lower bound; the network total is unknown. It is not a tracker or DHT population estimate.
+
+An inactive or paused session, a missing active torrent, or a stale sample shows **Known seeders: — (not measured)** rather than zero. The visible post's label updates in place every five seconds using an existing torrent session. Viewing this status does not start a session, foreground service, discovery, or download.
 
 ## Share and open post links
 

@@ -13,6 +13,7 @@ public final class TorrentEngine {
     private final File stateDir;
     private volatile SessionManager session;
     private volatile boolean cancelled;
+    private volatile long sessionEpoch;
     private final List<TcpEndpoint> directPeers = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static final long TRANSFER_TIMEOUT_MS = 180_000L;
     private static final int METADATA_LIMIT = 2 * 1024 * 1024;
@@ -21,6 +22,59 @@ public final class TorrentEngine {
     /** Optional peer hint, useful on a LAN and for testing; it is not an aggregator. */
     public void addDirectPeer(String host, int port) { directPeers.add(new TcpEndpoint(host, port)); }
     public int listenPort() { SessionManager manager = session; return manager == null ? 0 : manager.listenPort(); }
+    /** Changes only when the native session starts or stops; safe to read without JNI. */
+    public long sessionEpoch() { return sessionEpoch; }
+
+    /**
+     * Samples an existing v2 torrent without starting a session or discovering peers.
+     * Seeds and peers are connected remote peers, never a global swarm population.
+     * local_seeding additionally requires an unpaused, error-free complete local torrent.
+     * Callers must ignore the zero defaults when status_available is false.
+     */
+    public synchronized JsonObject swarmStatus(String fullV2Infohash) {
+        JsonObject result = new JsonObject();
+        result.addProperty("status_available", false);
+        result.addProperty("connected_seeds", 0);
+        result.addProperty("connected_peers", 0);
+        result.addProperty("local_seeding", false);
+        result.addProperty("sampled_at", System.currentTimeMillis());
+        result.addProperty("session_epoch", sessionEpoch);
+        result.addProperty("reason", "session_inactive");
+        if (fullV2Infohash == null || !fullV2Infohash.matches("[0-9a-fA-F]{64}")) {
+            result.addProperty("reason", "invalid_infohash");
+            return result;
+        }
+        SessionManager manager = session;
+        if (manager == null || cancelled) return result;
+        try {
+            if (!manager.isRunning()) return result;
+            TorrentHandle handle = manager.find(new Sha256Hash(fullV2Infohash));
+            if (handle == null || !handle.isValid()) {
+                result.addProperty("reason", "torrent_inactive");
+                return result;
+            }
+            TorrentStatus status = handle.status(true); // bypass the wrapper's 500 ms status cache
+            boolean paused = manager.isPaused() || status.flags().and_(TorrentFlags.PAUSED).nonZero();
+            boolean error = status.errorCode().isError();
+            if (paused || error) {
+                result.addProperty("reason", error ? "torrent_error" : "paused");
+                return result;
+            }
+            result.addProperty("connected_seeds", Math.max(0, status.numSeeds()));
+            result.addProperty("connected_peers", Math.max(0, status.numPeers()));
+            result.addProperty("local_seeding", status.isSeeding());
+            result.addProperty("reason", status.hasMetadata() ? "active" : "metadata");
+            result.addProperty("status_available", true);
+        } catch (RuntimeException | LinkageError ex) {
+            // A transfer can remove its handle between find() and status(). Never reuse old counts.
+            result.addProperty("connected_seeds", 0);
+            result.addProperty("connected_peers", 0);
+            result.addProperty("local_seeding", false);
+            result.addProperty("status_available", false);
+            result.addProperty("reason", "native_status_error");
+        }
+        return result;
+    }
 
     public synchronized void start() throws IOException {
         if (session != null && session.isRunning()) return;
@@ -36,13 +90,14 @@ public final class TorrentEngine {
         SessionManager manager = new SessionManager();
         manager.start(new SessionParams(settings));
         session = manager;
+        sessionEpoch++;
     }
 
     public synchronized void stop() {
         cancelled = true;
         SessionManager manager = session;
         session = null;
-        if (manager != null) manager.stop();
+        if (manager != null) { sessionEpoch++; manager.stop(); }
     }
 
     public JsonObject createTorrent(File packageDir, File torrentOut) throws Exception {

@@ -15,7 +15,7 @@ The baseline verified on 2026-12-11 with JDK 21 and an Android 15 / API 35 x86-6
 
 The baseline full run used `:core:test :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest` with the explicit emulator serial and `liveNetwork=true`; the Windows path regression checks were also run on the JVM. The public-network probe is skipped by default and refuses to modify a physical phone.
 
-The preview.2 link-sharing checks are tracked separately below; these baseline counts do not include the release's additional checks.
+The preview.2 link-sharing and preview.3 status-counter checks are tracked separately below; these baseline counts do not include later checks.
 
 ## Observed Galaxy S26 and Windows transfer
 
@@ -36,6 +36,14 @@ The preview.2 JVM run passed **33 tests**: 16 protocol tests, 11 link encoding/p
 The Android regression run passed **12 tests**, with the explicit public-network publication probe skipped by default. This includes five new checks for selectable/copyable links, both registered URI schemes, one-time incoming-link handling, cached navigation without a network job, and an existing owned key's continued ability to sign. Existing package, cache, backup, long-article, and native peer-transfer tests also pass. The navigation regression injects a repository update while a real pointer gesture is held; the pressed view remains valid until release.
 
 A separate upgrade check installed preview.2 over preview.1 in the emulator. Both encrypted identity files retained the same checksums, and the restored existing identity successfully signed a challenge without consuming a post index. Android lint reports zero errors and 20 warnings. No physical S26 update or new phone-mode test is claimed by this emulator result.
+
+## Preview.3 status counter
+
+This update displays **Known seeders: N+** for the selected post. The count combines connected remote seeds and one local seed only while this device actively seeds the complete torrent. It is an observed lower bound, not a global tracker or DHT estimate. Inactive, paused, or stale measurements display **— (not measured)**.
+
+The visible label updates in place every five seconds from an existing torrent session, without starting networking or saving observations to the repository. Pending samples are discarded after pause, session replacement, or an infohash change.
+
+The preview.3 run passed **47 JVM tests** and **13 Android instrumentation tests**; the opt-in public publication probe was skipped. The native two-session test observed a connected remote seeder during an actual transfer, separately confirmed local full seeding, and checked pause/resume, handle removal, stop, and session epochs. The UI test kept an unpublished signed post unmeasured through a five-second sampling interval and Activity recreation without queuing a transfer. Snapshot and formatter checks cover stale results and changed or inactive sessions. Android lint reports zero errors and 20 warnings.
 
 ## Build
 
@@ -63,9 +71,10 @@ The development APK is signed with the local Android debug key. Preserve the sig
 6. Publish or retry a prepared package. Seeding and acknowledged DHT publication are separate states; network failures must remain visible.
 7. Use Share link to copy or share a NeverMute address or, once an infohash exists, a magnet. Opening the sharing dialog must not publish the package.
 8. Add either link type, refresh discovered history, load the file catalogue, and download selected content within its cache budget.
-9. Change cache policies without deleting owned keys or publications.
-10. In DeX, resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify draft and selection restoration.
-11. Repeat the navigation and editing workflows in phone mode on the physical device.
+9. Inspect Known seeders while actively seeding, then pause transfers. Inactive or paused status must show not measured; simply opening a post must not start networking.
+10. Change cache policies without deleting owned keys or publications.
+11. In DeX, resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify draft and selection restoration.
+12. Repeat the navigation and editing workflows in phone mode on the physical device.
 
 ## Verification boundaries
 
