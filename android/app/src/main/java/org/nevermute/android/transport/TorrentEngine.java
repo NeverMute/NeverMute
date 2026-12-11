@@ -277,8 +277,14 @@ public final class TorrentEngine {
         return candidate == null ? "" : candidate;
     }
     private static String safeRelative(String path) throws IOException {
-        if (path == null || path.isEmpty() || path.startsWith("/") || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0 || path.indexOf(':') >= 0) throw new IOException("Unsafe torrent path");
-        for (String segment : path.split("/", -1)) if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) throw new IOException("Unsafe torrent path");
+        return normalizeNativePath(path, File.separatorChar);
+    }
+    /** FileStorage uses platform filesystem separators, whereas package descriptors use '/'. */
+    static String normalizeNativePath(String original, char nativeSeparator) throws IOException {
+        if (original == null) throw new IOException("Unsafe torrent path: null");
+        String path = nativeSeparator == '\\' ? original.replace('\\', '/') : original;
+        if (path.isEmpty() || path.startsWith("/") || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0 || path.indexOf(':') >= 0) throw new IOException("Unsafe torrent path: " + original);
+        for (String segment : path.split("/", -1)) if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) throw new IOException("Unsafe torrent path: " + original);
         return path;
     }
     private static File inside(File base, String path) throws IOException {
