@@ -4,6 +4,8 @@ The first native Android implementation of NeverMute, with an adaptive interface
 
 Version: **0.1.0-preview.1**. Minimum Android version: **9 (API 28)**. The ARM64 APK is the intended package for the owner's Galaxy S26; the universal development APK additionally contains x86-64 emulator support. Physical S26/DeX verification remains pending.
 
+![Wide-window interface in an Android emulator](docs/screenshots/wide-emulator.png)
+
 ## Try it
 
 [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.1/NeverMute-0.1.0-preview.1.apk), install it, and open the local walkthrough. It demonstrates a real, signed local package without claiming network publication.
