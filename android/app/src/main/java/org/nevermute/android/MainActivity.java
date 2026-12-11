@@ -31,6 +31,10 @@ public final class MainActivity extends Activity {
     private ClientRepository repo;
     private NetworkController network;
     private LinearLayout screen,body;
+    private View previewPanel,postsPanel,channelsPanel;
+    private boolean multiPanePosts,multiPaneChannels,postsCollapsed,channelsCollapsed;
+    private float[] expandedPaneWeights;
+    private final Map<String,ScrollView> visiblePaneScrolls=new HashMap<>();
     private String channelId="",postId="",page="channels";
     private Dialog editor;
     private boolean loadingDraft;
@@ -76,12 +80,13 @@ public final class MainActivity extends Activity {
         // A repository refresh must not detach the pressed view before it receives ACTION_UP.
         try{return super.dispatchTouchEvent(event);}finally{if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)touchActive=false;}
     }
-    @Override public void onBackPressed(){if(editor!=null&&editor.isShowing()){editor.dismiss();return;}if("preview".equals(page)){page="posts";render();}else if("posts".equals(page)){page="channels";render();}else super.onBackPressed();}
+    @Override public void onBackPressed(){if(editor!=null&&editor.isShowing()){editor.dismiss();return;}if("preview".equals(page)){showPosts();}else if("posts".equals(page)){showChannels();}else super.onBackPressed();}
     @Override public boolean onKeyDown(int code,KeyEvent e){if(e.isCtrlPressed()&&code==KeyEvent.KEYCODE_N){if(owned())showEditor(true);return true;}if(e.isCtrlPressed()&&code==KeyEvent.KEYCODE_R){refresh();return true;}if(code==KeyEvent.KEYCODE_ESCAPE){onBackPressed();return true;}return super.onKeyDown(code,e);}
 
     private void render(){
         if(repo==null)return;
         invalidateSwarmStatus(true);
+        previewPanel=postsPanel=channelsPanel=null;multiPanePosts=multiPaneChannels=false;expandedPaneWeights=null;visiblePaneScrolls.clear();
         screen=vertical();screen.setBackgroundColor(BG);screen.setPadding(dp(12),0,dp(12),dp(8));
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);screen.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.captionBar());v.setPadding(dp(12)+bars.left,bars.top,dp(12)+bars.right,dp(8)+bars.bottom);return insets;});}
         LinearLayout header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(2),dp(10),dp(2),dp(10));
@@ -93,11 +98,56 @@ public final class MainActivity extends Activity {
         screen.addView(header);
         body=horizontal();body.setGravity(Gravity.TOP);screen.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         int width=getResources().getConfiguration().screenWidthDp;
-        if(width>=1000){JsonObject ui=repo.state.getAsJsonObject("ui");View preview=previewPane(),posts=postsPane(),channels=channelsPane();float pw=ui.has("preview_weight")?ui.get("preview_weight").getAsFloat():.54f,mw=ui.has("posts_weight")?ui.get("posts_weight").getAsFloat():.24f,cw=ui.has("channels_weight")?ui.get("channels_weight").getAsFloat():.22f;body.addView(preview,new LinearLayout.LayoutParams(0,-1,pw));body.addView(dragDivider(preview,posts));body.addView(posts,new LinearLayout.LayoutParams(0,-1,mw));body.addView(dragDivider(posts,channels));body.addView(channels,new LinearLayout.LayoutParams(0,-1,cw));}
-        else if(width>=680&& !"channels".equals(page)){body.addView(previewPane(),new LinearLayout.LayoutParams(0,-1,0.64f));body.addView(divider());body.addView(postsPane(),new LinearLayout.LayoutParams(0,-1,0.36f));}
+        if(width>=1000)buildMultiPane(true);
+        else if(width>=680&& !"channels".equals(page))buildMultiPane(false);
         else body.addView("preview".equals(page)?previewPane():"posts".equals(page)?postsPane():channelsPane(),new LinearLayout.LayoutParams(-1,-1));
         transferStatus=text(latestStatus,10,MUTED);transferStatus.setPadding(dp(4),dp(7),0,0);screen.addView(transferStatus);
         setContentView(screen);screen.requestApplyInsets();saveSelection();observedRevision=repo.revision();resizeEditor();scheduleSwarmStatus();
+    }
+
+    private void buildMultiPane(boolean wide){
+        multiPanePosts=true;multiPaneChannels=wide;JsonObject ui=repo.state.getAsJsonObject("ui");
+        postsCollapsed=ClientRepository.bool(ui,"posts_collapsed");channelsCollapsed=wide&&ClientRepository.bool(ui,"channels_collapsed");
+        expandedPaneWeights=wide?new float[]{paneWeight(ui,"preview_weight",.54f),paneWeight(ui,"posts_weight",.24f),paneWeight(ui,"channels_weight",.22f)}:new float[]{paneWeight(ui,"medium_preview_weight",.64f),paneWeight(ui,"medium_posts_weight",.36f)};
+        float total=0;for(float weight:expandedPaneWeights)total+=weight;for(int i=0;i<expandedPaneWeights.length;i++)expandedPaneWeights[i]/=total;
+        previewPanel=previewPane();postsPanel=postsCollapsed?collapsedPane("posts"):postsPane();
+        body.addView(previewPanel,new LinearLayout.LayoutParams(0,-1,1));body.addView(dragDivider(previewPanel,postsPanel,0,1));body.addView(postsPanel,new LinearLayout.LayoutParams(dp(postsCollapsed?48:160),-1));
+        if(wide){channelsPanel=channelsCollapsed?collapsedPane("channels"):channelsPane();body.addView(dragDivider(postsPanel,channelsPanel,1,2));body.addView(channelsPanel,new LinearLayout.LayoutParams(dp(channelsCollapsed?48:160),-1));}
+        final LinearLayout paneBody=body;
+        paneBody.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{if(r-l!=oldR-oldL)applyPaneWidths(paneBody);});
+        paneBody.post(()->applyPaneWidths(paneBody));
+    }
+    private float paneWeight(JsonObject ui,String key,float fallback){try{float value=ui.get(key).getAsFloat();return Float.isFinite(value)&&value>0?Math.max(.05f,Math.min(.9f,value)):fallback;}catch(RuntimeException invalid){return fallback;}}
+    private int paneContentWidth(){return Math.max(1,body.getWidth()-dp(multiPaneChannels?20:10));}
+    private void applyPaneWidths(LinearLayout paneBody){
+        if(body!=paneBody||!multiPanePosts||expandedPaneWeights==null||body.getWidth()==0)return;
+        int available=paneContentWidth(),minimum=Math.min(dp(160),Math.max(dp(48),available/4));
+        int posts=postsCollapsed?dp(48):Math.max(minimum,Math.round(available*expandedPaneWeights[1]));
+        int channels=!multiPaneChannels?0:channelsCollapsed?dp(48):Math.max(minimum,Math.round(available*expandedPaneWeights[2]));
+        int excess=posts+channels-Math.max(0,available-Math.min(dp(260),available/2));
+        int postSpare=postsCollapsed?0:Math.max(0,posts-minimum),channelSpare=!multiPaneChannels||channelsCollapsed?0:Math.max(0,channels-minimum),spare=postSpare+channelSpare;
+        if(excess>0&&spare>0){int reduction=Math.min(excess,spare),fromPosts=Math.round(reduction*(postSpare/(float)spare));posts-=fromPosts;channels-=reduction-fromPosts;}
+        setPaneWidth(postsPanel,posts);if(multiPaneChannels)setPaneWidth(channelsPanel,channels);
+    }
+    private void setPaneWidth(View pane,int width){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)pane.getLayoutParams();if(lp.width!=width||lp.weight!=0){lp.width=width;lp.weight=0;pane.setLayoutParams(lp);}}
+    private void savePaneWeights(){
+        if(expandedPaneWeights==null)return;JsonObject ui=repo.state.getAsJsonObject("ui");
+        if(multiPaneChannels){ui.addProperty("preview_weight",expandedPaneWeights[0]);ui.addProperty("posts_weight",expandedPaneWeights[1]);ui.addProperty("channels_weight",expandedPaneWeights[2]);}
+        else {ui.addProperty("medium_preview_weight",expandedPaneWeights[0]);ui.addProperty("medium_posts_weight",expandedPaneWeights[1]);}persist();
+    }
+    private void togglePane(String key){JsonObject ui=repo.state.getAsJsonObject("ui");ui.addProperty(key+"_collapsed",!ClientRepository.bool(ui,key+"_collapsed"));persist();render();}
+    private void showPosts(){if(multiPanePosts)repo.state.getAsJsonObject("ui").addProperty("posts_collapsed",false);page="posts";render();}
+    private void showChannels(){if(multiPaneChannels)repo.state.getAsJsonObject("ui").addProperty("channels_collapsed",false);page="channels";render();}
+    private View collapsedPane(String key){
+        FrameLayout rail=new FrameLayout(this);rail.setBackground(shape(PANEL,14));rail.setContentDescription("posts".equals(key)?"Posts pane":"Channels pane");rail.setTag("pane."+key);
+        FrameLayout.LayoutParams expand=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.END);expand.topMargin=dp(12);rail.addView(paneToggle(key,true),expand);
+        TextView label=text("posts".equals(key)?"Posts":"Channels",12,MUTED);label.setGravity(Gravity.CENTER);label.setRotation(90);label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams title=new FrameLayout.LayoutParams(dp(112),dp(48),Gravity.TOP|Gravity.CENTER_HORIZONTAL);title.topMargin=dp(92);rail.addView(label,title);return rail;
+    }
+    private Button paneToggle(String key,boolean collapsed){Button toggle=button(collapsed?"+":"−",()->togglePane(key));toggle.setTextSize(24);toggle.setMinWidth(0);toggle.setMinimumWidth(0);toggle.setMinHeight(dp(48));toggle.setMinimumHeight(dp(48));toggle.setPadding(0,0,0,0);toggle.setContentDescription((collapsed?"Expand ":"Collapse ")+key);return toggle;}
+    private View paneHeading(String title,String subtitle,String key,boolean collapsible){
+        if(!collapsible)return sectionTitle(title,subtitle);LinearLayout heading=horizontal();heading.setGravity(Gravity.TOP);
+        View label=sectionTitle(title,subtitle);heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));heading.addView(paneToggle(key,false),new LinearLayout.LayoutParams(dp(48),dp(48)));return heading;
     }
 
     private void invalidateSwarmStatus(boolean detach){
@@ -125,7 +175,7 @@ public final class MainActivity extends Activity {
     }
 
     private View channelsPane(){
-        LinearLayout column=pane();column.addView(sectionTitle("Channels",repo.channels().size()+" on this device"));
+        LinearLayout column=pane();column.setTag("pane.channels");column.setContentDescription("Channels pane");column.addView(paneHeading("Channels",repo.channels().size()+" on this device","channels",multiPaneChannels));
         LinearLayout actions=horizontal();actions.addView(button("＋ Own",this::createChannel),new LinearLayout.LayoutParams(0,dp(42),1));actions.addView(button("＋ Follow",this::addChannel),new LinearLayout.LayoutParams(0,dp(42),1));column.addView(actions);
         ScrollView scroll=persistentScroll("channels");LinearLayout items=vertical();scroll.addView(items);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(repo.channels().isEmpty()){
@@ -152,9 +202,9 @@ public final class MainActivity extends Activity {
     }
 
     private View postsPane(){
-        LinearLayout column=pane();JsonObject c=repo.channel(channelId);
-        column.addView(sectionTitle(c==null?"Posts":ClientRepository.value(c,"name","Channel"),c!=null&&ClientRepository.bool(c,"owned")?"Your signed publications":"Known publications"));
-        LinearLayout nav=horizontal();nav.addView(button("Channels",()->{page="channels";render();}),new LinearLayout.LayoutParams(0,dp(40),1));nav.addView(button("Refresh",this::refresh),new LinearLayout.LayoutParams(0,dp(40),1));column.addView(nav);
+        LinearLayout column=pane();column.setTag("pane.posts");column.setContentDescription("Posts pane");JsonObject c=repo.channel(channelId);
+        column.addView(paneHeading(c==null?"Posts":ClientRepository.value(c,"name","Channel"),c!=null&&ClientRepository.bool(c,"owned")?"Your signed publications":"Known publications","posts",multiPanePosts));
+        LinearLayout nav=horizontal();nav.addView(button("Channels",this::showChannels),new LinearLayout.LayoutParams(0,dp(40),1));nav.addView(button("Refresh",this::refresh),new LinearLayout.LayoutParams(0,dp(40),1));column.addView(nav);
         if(c==null){column.addView(empty("Select a channel","Your posts will appear here."));return column;}
         ScrollView scroll=persistentScroll("posts");LinearLayout list=vertical();scroll.addView(list);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         List<JsonObject> posts=repo.channelPosts(channelId);
@@ -171,11 +221,11 @@ public final class MainActivity extends Activity {
     }
 
     private View previewPane(){
-        LinearLayout column=pane();JsonObject p=repo.post(postId);
+        LinearLayout column=pane();column.setTag("pane.preview");column.setContentDescription("Preview pane");JsonObject p=repo.post(postId);
         column.addView(sectionTitle("Preview",p==null?"Read without an aggregator":ClientRepository.value(p,"status","")));
         if(p==null){column.addView(empty("A direct connection to the author","Select a post to read its preview and article. Files are downloaded only when you choose."));return column;}
         swarmStatusPostId=ClientRepository.text(p,"id");swarmStatusView=text(SwarmStatusFormatter.format(null,System.currentTimeMillis()).text(),12,MUTED);swarmStatusView.setContentDescription("Seeder status");swarmStatusView.setLines(3);swarmStatusView.setPadding(dp(6),0,dp(6),dp(8));column.addView(swarmStatusView);
-        LinearLayout toolbar=horizontal();toolbar.addView(button("← Posts",()->{page="posts";render();}));toolbar.addView(button("Export",()->exportPost(p)));toolbar.addView(button("Share link",()->shareLink(p)));column.addView(toolbar);
+        LinearLayout toolbar=horizontal();toolbar.addView(button("← Posts",this::showPosts));toolbar.addView(button("Export",()->exportPost(p)));toolbar.addView(button("Share link",()->shareLink(p)));column.addView(toolbar);
         ScrollView scroll=persistentScroll("preview");LinearLayout article=vertical();article.setPadding(dp(10),dp(12),dp(10),dp(20));scroll.addView(article);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(ClientRepository.bool(p,"sample")){TextView sample=text("LOCAL EXAMPLE · not announced to the network",12,AMBER);sample.setPadding(0,0,0,dp(12));article.addView(sample);}
         TextView title=text(ClientRepository.value(p,"title","Untitled"),30,WHITE);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setTextIsSelectable(true);article.addView(title);
@@ -431,8 +481,19 @@ public final class MainActivity extends Activity {
     private LinearLayout pane(){LinearLayout l=vertical();l.setPadding(dp(10),dp(12),dp(10),dp(10));l.setBackground(shape(PANEL,14));return l;}
     private View divider(){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(dp(10),-1));return v;}
     private ScrollView scroll(){ScrollView s=new ScrollView(this);s.setFillViewport(false);s.setClipToPadding(false);return s;}
-    private ScrollView persistentScroll(String key){ScrollView s=scroll();JsonObject ui=repo.state.getAsJsonObject("ui");int y=(int)ClientRepository.number(ui,"scroll_"+key,0);s.setOnScrollChangeListener((v,x,newY,oldX,oldY)->ui.addProperty("scroll_"+key,newY));s.post(()->s.scrollTo(0,y));return s;}
-    private View dragDivider(View left,View right){View grip=divider();grip.setBackgroundColor(LINE);grip.setOnTouchListener(new View.OnTouchListener(){float last;public boolean onTouch(View v,android.view.MotionEvent event){if(event.getAction()==android.view.MotionEvent.ACTION_DOWN){last=event.getRawX();return true;}if(event.getAction()==android.view.MotionEvent.ACTION_MOVE){LinearLayout.LayoutParams l=(LinearLayout.LayoutParams)left.getLayoutParams(),r=(LinearLayout.LayoutParams)right.getLayoutParams();float total=l.weight+r.weight,delta=(event.getRawX()-last)/Math.max(1,body.getWidth()),next=Math.max(.15f,Math.min(total-.15f,l.weight+delta));r.weight=total-next;l.weight=next;left.setLayoutParams(l);right.setLayoutParams(r);last=event.getRawX();return true;}if(event.getAction()==android.view.MotionEvent.ACTION_UP){JsonObject ui=repo.state.getAsJsonObject("ui");ui.addProperty("preview_weight",((LinearLayout.LayoutParams)body.getChildAt(0).getLayoutParams()).weight);ui.addProperty("posts_weight",((LinearLayout.LayoutParams)body.getChildAt(2).getLayoutParams()).weight);ui.addProperty("channels_weight",((LinearLayout.LayoutParams)body.getChildAt(4).getLayoutParams()).weight);persist();return true;}return true;}});return grip;}
+    private ScrollView persistentScroll(String key){ScrollView s=scroll();visiblePaneScrolls.put(key,s);JsonObject ui=repo.state.getAsJsonObject("ui");int y=(int)ClientRepository.number(ui,"scroll_"+key,0);s.setOnScrollChangeListener((v,x,newY,oldX,oldY)->{if(visiblePaneScrolls.get(key)==s)ui.addProperty("scroll_"+key,newY);});s.post(()->{if(visiblePaneScrolls.get(key)==s)s.scrollTo(0,y);});return s;}
+    private View dragDivider(View left,View right,int leftIndex,int rightIndex){
+        View grip=divider();if((leftIndex==1&&postsCollapsed)||(rightIndex==1&&postsCollapsed)||(rightIndex==2&&channelsCollapsed))return grip;
+        grip.setBackgroundColor(LINE);grip.setContentDescription(leftIndex==0?"Resize preview and posts":"Resize posts and channels");final LinearLayout paneBody=body;
+        grip.setOnTouchListener(new View.OnTouchListener(){float startX,leftWeight,rightWeight;public boolean onTouch(View v,MotionEvent event){
+            if(body!=paneBody||left.getParent()!=paneBody||right.getParent()!=paneBody||expandedPaneWeights==null)return false;
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){startX=event.getRawX();leftWeight=expandedPaneWeights[leftIndex];rightWeight=expandedPaneWeights[rightIndex];return true;}
+            if(action==MotionEvent.ACTION_MOVE){float total=leftWeight+rightWeight,minLeft=dp(leftIndex==0?260:160)/(float)paneContentWidth(),minRight=dp(160)/(float)paneContentWidth();if(minLeft+minRight>total){float scale=total/(minLeft+minRight);minLeft*=scale;minRight*=scale;}float next=Math.max(minLeft,Math.min(total-minRight,leftWeight+(event.getRawX()-startX)/paneContentWidth()));expandedPaneWeights[leftIndex]=next;expandedPaneWeights[rightIndex]=total-next;applyPaneWidths(paneBody);return true;}
+            if(action==MotionEvent.ACTION_UP){savePaneWeights();return true;}
+            if(action==MotionEvent.ACTION_CANCEL){expandedPaneWeights[leftIndex]=leftWeight;expandedPaneWeights[rightIndex]=rightWeight;applyPaneWidths(paneBody);return true;}return true;
+        }});return grip;
+    }
     private void resizeEditor(){if(editor!=null&&editor.isShowing()){Window w=editor.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),dp(960)),(int)(getResources().getDisplayMetrics().heightPixels*.92));w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}}}
     private ScrollView scrollForm(View v){ScrollView s=scroll();s.setBackgroundColor(BG);LinearLayout holder=vertical();holder.setPadding(dp(20),dp(8),dp(20),dp(15));holder.addView(v);s.addView(holder);return s;}
     private View wrapped(View v){LinearLayout l=vertical();l.setPadding(dp(20),dp(8),dp(20),dp(8));l.addView(v);return l;}

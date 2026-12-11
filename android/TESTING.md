@@ -15,7 +15,7 @@ The baseline verified on 2026-12-11 with JDK 21 and an Android 15 / API 35 x86-6
 
 The baseline full run used `:core:test :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest` with the explicit emulator serial and `liveNetwork=true`; the Windows path regression checks were also run on the JVM. The public-network probe is skipped by default and refuses to modify a physical phone.
 
-The preview.2 link-sharing and preview.3 status-counter checks are tracked separately below; these baseline counts do not include later checks.
+The preview.2 link-sharing, preview.3 status-counter, and preview.4 collapsible-pane checks are tracked separately below; these baseline counts do not include later checks.
 
 ## Observed Galaxy S26 and Windows transfer
 
@@ -45,6 +45,16 @@ The visible label updates in place every five seconds from an existing torrent s
 
 The preview.3 run passed **47 JVM tests** and **13 Android instrumentation tests**; the opt-in public publication probe was skipped. The native two-session test observed a connected remote seeder during an actual transfer, separately confirmed local full seeding, and checked pause/resume, handle removal, stop, and session epochs. The UI test kept an unpublished signed post unmeasured through a five-second sampling interval and Activity recreation without queuing a transfer. Snapshot and formatter checks cover stale results and changed or inactive sessions. Android lint reports zero errors and 20 warnings.
 
+## Preview.4 collapsible lists
+
+Wide windows have independent collapse and expand controls for posts and channels. A collapsed list occupies a 48 dp rail, and the preview takes the released width. Expanded proportions are retained; dividers next to a collapsed list are inactive. Medium windows support collapsing posts. Phone-sized windows keep sequential navigation with the saved collapse settings dormant.
+
+The focused API 35 emulator test passed with actual window-size changes. It checks each list independently, both lists together, restored preview width, selected channel and post, Activity recreation, phone navigation, and the return to the saved wide layout. It also holds a real pointer gesture across a repository update to check that the collapse button remains attached until release. The fixture is synthetic and never published. Expanded and collapsed screenshots were inspected.
+
+Verification passed **47 JVM tests**, **13 Android tests in the full regression run**, and the native transport test in a focused rerun after fixing its observation window; the opt-in public publication probe was skipped. The initial transport assertion could miss a very short loopback transfer. Its fixture now uses a bounded 32 KiB preview, a test-only bandwidth cap applied to local peer classes, and independent sampling; it observed a real connected remote seed and verified both selective and complete transfers. Production transport code is unchanged. Android lint reports zero errors and 20 warnings.
+
+Physical S26 verification of these new controls remains pending.
+
 ## Build
 
 Use JDK 17 or newer and Android SDK platform/build tools 35. The Gradle wrapper pins Gradle 8.14.3; Android Gradle Plugin is pinned to 8.9.3. Dependencies include Gson, Bouncy Castle, and FrostWire jlibtorrent Android 2.1.3.2.
@@ -73,7 +83,7 @@ The development APK is signed with the local Android debug key. Preserve the sig
 8. Add either link type, refresh discovered history, load the file catalogue, and download selected content within its cache budget.
 9. Inspect Known seeders while actively seeding, then pause transfers. Inactive or paused status must show not measured; simply opening a post must not start networking.
 10. Change cache policies without deleting owned keys or publications.
-11. In DeX, resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify draft and selection restoration.
+11. In DeX, collapse each list using its upper-right **−** button, then restore it with **+** on the rail. Check both lists independently and together. Resize the window, use the mouse and keyboard, and disconnect the monitor while editing. Verify pane, draft, and selection restoration.
 12. Repeat the navigation and editing workflows in phone mode on the physical device.
 
 ## Verification boundaries

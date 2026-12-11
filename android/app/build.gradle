@@ -6,8 +6,8 @@ android {
         applicationId 'org.nevermute.android'
         minSdk 28
         targetSdk 35
-        versionCode 3
-        versionName '0.1.0-preview.3'
+        versionCode 4
+        versionName '0.1.0-preview.4'
         ndk {
             if (project.hasProperty('previewAbi')) { abiFilters project.property('previewAbi').toString().split(',') }
             else { abiFilters 'arm64-v8a', 'x86_64' }

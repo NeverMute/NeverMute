@@ -2,7 +2,9 @@ package org.nevermute.android.transport;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import com.frostwire.jlibtorrent.Address;
 import com.frostwire.jlibtorrent.SessionManager;
+import com.frostwire.jlibtorrent.swig.ip_filter;
 import com.google.gson.*;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -10,6 +12,8 @@ import org.nevermute.core.Protocol;
 import java.io.*;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /** Exercises the bundled JNI library, v2 hashing, two real sessions and selective download. */
@@ -23,7 +27,9 @@ public class TransportSmokeTest {
         byte[] payload = new byte[192 * 1024];new Random(71).nextBytes(payload);Files.write(attachment.toPath(),payload);
         JsonObject config = Protocol.defaultNetwork();
         JsonObject identity = Protocol.createIdentity(config,"Transport test","Local smoke fixture","test password");
-        Protocol.preparePackage(publication,config,identity,0,"Loopback test","Short","Long","Peer transfer article",new JsonArray(),Collections.singletonList(attachment));
+        StringBuilder article=new StringBuilder("# Peer transfer article\n\n");
+        while(article.length()<32*1024)article.append("Bounded preview content for a real native peer transfer.\n");
+        Protocol.preparePackage(publication,config,identity,0,"Loopback test","Short","Long",article.toString(),new JsonArray(),Collections.singletonList(attachment));
         TorrentEngine publisher = new TorrentEngine(new File(work,"publisher-state"));
         TorrentEngine reader = new TorrentEngine(new File(work,"reader-state"));
         try {
@@ -48,16 +54,45 @@ public class TransportSmokeTest {
             assertTrue(publisher.swarmStatus(hash).get("local_seeding").getAsBoolean());
             assertTrue(publisher.listenPort()>0);
             reader.addDirectPeer("127.0.0.1",publisher.listenPort());
-            JsonObject[] remoteSeed={null};
-            File received=reader.fetch(hash,new File(work,"received-preview"),Arrays.asList("config/","preview/","README.json"),1024*1024, message -> {
+            reader.start();
+            SessionManager nativeReader=(SessionManager)sessionField.get(reader);
+            ip_filter originalClasses=nativeReader.swig().get_peer_class_filter();
+            ip_filter limitedClasses=new ip_filter();
+            Address loopback=new Address("127.0.0.1");
+            // Local peers otherwise bypass the global bandwidth limit in libtorrent.
+            // Class 0 is the built-in global class; this IP filter uses class bitmasks.
+            // Cover LSD-discovered LAN/IPv6 peers as well as the explicit loopback hint.
+            limitedClasses.add_rule(new Address("0.0.0.0").swig(),new Address("255.255.255.255").swig(),1L);
+            limitedClasses.add_rule(new Address("::").swig(),new Address("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff").swig(),1L);
+            assertEquals(1L,limitedClasses.access(loopback.swig()));
+            nativeReader.swig().set_peer_class_filter(limitedClasses);
+            assertEquals(1L,nativeReader.swig().get_peer_class_filter().access(loopback.swig()));
+            nativeReader.downloadRateLimit(2048);
+            AtomicReference<JsonObject> remoteSeed=new AtomicReference<>(),lastSample=new AtomicReference<>();
+            Runnable sampleSwarm=()->{
                 JsonObject sample=reader.swarmStatus(hash);
-                if(sample.get("status_available").getAsBoolean()&&sample.get("connected_seeds").getAsInt()>0) remoteSeed[0]=sample;
-            });
-            assertNotNull("A real download must observe the other session as a connected remote seed",remoteSeed[0]);
-            assertTrue(remoteSeed[0].toString(),remoteSeed[0].get("connected_peers").getAsInt()>=remoteSeed[0].get("connected_seeds").getAsInt());
-            assertFalse("A preview-only reader does not have the complete torrent",remoteSeed[0].get("local_seeding").getAsBoolean());
-            assertTrue(remoteSeed[0].get("sampled_at").getAsLong()>0);
-            assertEquals(reader.sessionEpoch(),remoteSeed[0].get("session_epoch").getAsLong());
+                lastSample.set(sample);
+                if(sample.get("status_available").getAsBoolean()&&sample.get("connected_seeds").getAsInt()>0)remoteSeed.set(sample);
+            };
+            ScheduledExecutorService sampler=Executors.newSingleThreadScheduledExecutor();
+            sampler.scheduleAtFixedRate(sampleSwarm,0,50,TimeUnit.MILLISECONDS);
+            File received;
+            try {
+                // Progress callbacks alone can miss a complete loopback transfer between polls.
+                // A bounded preview and test-only bandwidth cap leave a real observation window.
+                received=reader.fetch(hash,new File(work,"received-preview"),Arrays.asList("config/","preview/","README.json"),1024*1024,message->sampleSwarm.run());
+            } finally {
+                sampler.shutdownNow();sampler.awaitTermination(2,TimeUnit.SECONDS);
+                nativeReader.downloadRateLimit(0);
+                nativeReader.swig().set_peer_class_filter(originalClasses);
+            }
+            JsonObject observed=remoteSeed.get();
+            assertNotNull("A real download must observe the other session as a connected remote seed; last="+lastSample.get(),observed);
+            assertTrue(observed.toString(),observed.get("connected_peers").getAsInt()>=observed.get("connected_seeds").getAsInt());
+            assertFalse("A preview-only reader does not have the complete torrent",observed.get("local_seeding").getAsBoolean());
+            assertTrue(observed.get("sampled_at").getAsLong()>0);
+            assertEquals(reader.sessionEpoch(),observed.get("session_epoch").getAsLong());
+            android.util.Log.i("NeverMuteTransportTest","Observed real remote seed: "+observed);
             assertUnavailable(reader.swarmStatus(hash),"torrent_inactive");
             assertTrue(new File(received,"config/post.json").isFile());
             assertTrue(new File(received,"preview/text.md").isFile());

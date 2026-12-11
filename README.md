@@ -23,17 +23,17 @@ The project is designed to include four components:
 
 ## Try the Android preview
 
-An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.3** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
+An initial native Android client is implemented in [android/](android/). Version **0.1.0-preview.4** targets Android phones and resizable Samsung DeX windows. The ARM64 build is intended for the Galaxy S26; a universal development build also includes x86-64 for emulator testing.
 
 To try it:
 
-1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.3/NeverMute-0.1.0-preview.3.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
+1. [Download the ARM64 APK](https://github.com/NeverMute/NeverMute/releases/download/android-v0.1.0-preview.4/NeverMute-0.1.0-preview.4.apk) and open it. Android may ask you to allow installation from the browser or file manager used to open it.
 2. Choose **Open local walkthrough** to inspect a signed example without waiting for network discovery. It is explicitly labelled as local and has not been announced to the P2P network.
 3. Choose **Create Channel**, enter a name and channel password, and inspect the generated root post marked **Ready locally**.
 4. Choose **Create Post**, add text and optional files or an image, then select **Prepare signed post**. Inspect its preview, export the signed package, or save an encrypted channel backup through **Backup / Restore**.
 5. Use **Publish / retry this package** for online publication. **Downloads** shows the actual queue state and offers pause and resume. Seeding, DHT publication, and successful retrieval by another peer are separate results.
 6. Open **Share link** to copy or share the NeverMute address or a BitTorrent v2 magnet. Paste either link into **Add Channel** on another device, or send a supported link to NeverMute through the Android share sheet.
-7. In DeX, resize the window to switch between one-, two-, and three-pane layouts. The wide layout places the preview on the left, posts in the middle, and channels on the right.
+7. In DeX, resize the window to switch between one-, two-, and three-pane layouts. The wide layout places the preview on the left, posts in the middle, and channels on the right. Use **−** in either list heading to collapse it and **+** on its rail to reopen it; the preview takes the freed space.
 
 A magnet becomes available after the torrent has been created and its full v2 infohash recorded. It requires a BitTorrent v2-capable client and a peer seeding the package. Copying or sharing a link does not publish or announce the post. NeverMute checks an optional `x.nm` identity hint against the downloaded signed publication.
 
@@ -717,7 +717,7 @@ In a wide DeX window, the interface has three panes:
 +----------------------------+------------------+-------------------+
 ```
 
-The narrow channel tree is on the right, the post list is in the middle, and the widest preview pane is on the left. Pane widths are adjustable.
+The narrow channel tree is on the right, the post list is in the middle, and the widest preview pane is on the left. Pane widths are adjustable. The post and channel lists have independent **−** buttons in their upper-right corners. Collapsing either list leaves a narrow rail with a **+** button and expands the preview. Visibility and expanded widths are saved across window changes and app restarts.
 
 Selecting a channel updates its post list. Selecting a post opens its preview. List entries show the title, post index, read state, and local availability.
 
@@ -727,7 +727,7 @@ On a phone, the same areas become sequential screens:
 Channels -> Channel posts -> Post preview
 ```
 
-Back navigation preserves the selected items and scroll positions. A medium-width window shows two panes with a collapsible channel tree.
+Back navigation preserves the selected items and scroll positions. A medium-width window shows preview and posts together, with the same collapse control for posts; the channel list is available through navigation. Phone-sized windows always show the active screen, regardless of the saved wide-window collapse settings.
 
 The layout follows the **current window size**, including a small window inside DeX. This follows Android's guidance for resizable desktop windows. See [Android: Support desktop windowing](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-desktop-windowing).
 

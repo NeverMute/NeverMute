@@ -28,7 +28,7 @@ try {
     $apkPath = Join-Path $PSScriptRoot "app\build\outputs\apk\$Configuration\app-$Configuration.apk"
     $artifactDir = Join-Path $PSScriptRoot 'artifacts'
     New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
-    $artifactPath = Join-Path $artifactDir 'NeverMute-0.1.0-preview.3.apk'
+    $artifactPath = Join-Path $artifactDir 'NeverMute-0.1.0-preview.4.apk'
     Copy-Item -LiteralPath $apkPath -Destination $artifactPath -Force
     Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath | Format-List
     Write-Output $artifactPath
